@@ -1,0 +1,4 @@
+.DS_Store
+.ipynb_checkpoints/
+*.pdf
+data/carol_2008_2025.csv
