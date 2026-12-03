@@ -1,0 +1,5 @@
+# Optional: data preparation in final.ipynb.
+# The static D3 website requires no Python packages or npm installation.
+jupyter
+pandas
+matplotlib
