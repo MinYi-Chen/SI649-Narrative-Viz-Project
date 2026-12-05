@@ -1,22 +1,97 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Summer crashes more. Winter kills more.</title>
-<meta name="description" content="Explore seasonal patterns in 24,542 NTSB CAROL aviation incidents, 2008–2025.">
-<link rel="stylesheet" href="styles.css">
-<!-- D3.js library (requires an internet connection) -->
-<script defer src="https://d3js.org/d3.v7.min.js"></script><script defer src="data/preview-data.js"></script><script defer src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When do aviation accidents turn deadly?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<main>
-<header><h1>Summer crashes more. Winter kills more.</h1><p>NTSB CAROL aviation investigations, 2008–2025 · <span id="total">24,542</span> incidents · all months pooled across years</p></header>
-<div id="load-error" role="alert" hidden>Could not load the visualization. Check your internet connection to load D3 and confirm that data/preview-data.js is present.</div>
-<section id="chart-a" aria-labelledby="title-a"><p class="eyebrow">CHART A · SCOPE</p><h2 id="title-a">Most incidents involve general aviation. Scheduled airlines account for a small share.</h2><p>Share of all investigated incidents (left) and share of each group with at least one death (right), by type of operation (FAR part).</p><div id="scope" class="chart scroll-chart"></div></section>
-<section id="chart-c" aria-labelledby="title-c"><p class="eyebrow">CHART C · REVERSAL</p><h2 id="title-c">But the deadliest months are not the busiest ones: the share of fatal incidents is highest from October to January.</h2><p>Top: incidents per month. Bottom: share of those incidents with at least one fatality. Same month on both axes; click a month to select it everywhere.</p><div class="selection"><span id="month-status" aria-live="polite">All months selected</span><button id="clear-month">Clear month</button></div><div id="season" class="chart"></div></section>
-<section id="chart-b" aria-labelledby="title-b"><p class="eyebrow">CHART B · VOLUME + MAP</p><h2 id="title-b">Incidents peak in July at about 2.5× January, and the mix of flying changes with the season.</h2><p>Incidents per calendar month (stacked by purpose of flight). Click a month to filter the map; click a legend chip to isolate one purpose.</p><div id="purpose-legend" class="legend" aria-label="Filter by purpose of flight"></div><p class="explanation">Aerial application is the application of crop protection products to crops from an agricultural aircraft.</p><div id="volume" class="chart"></div><div class="map-controls"><span id="map-status" aria-live="polite"></span><label><input type="checkbox" id="fatal-only"> fatal incidents only</label><button id="reset">Clear month / purpose</button></div><div class="map-shell"><canvas id="map" role="img" aria-label="Map of aviation incidents in the contiguous United States, Alaska, and Hawaii"></canvas><div class="map-label lower48">CONTIGUOUS UNITED STATES</div><div class="map-label alaska">ALASKA</div><div class="map-label hawaii">HAWAII</div></div><p class="map-help">Hover over a point for incident details. White outlines indicate fatal incidents. Alaska and Hawaii appear as insets.</p></section>
-<section id="chart-d" aria-labelledby="title-d"><p class="eyebrow">CHART D · EXPLANATION</p><h2 id="title-d">Winter brings more instrument weather—and a higher share of fatal incidents.</h2><p id="weather-summary"></p><p class="explanation">VMC (Visual) means the weather meats minimum visibility for visual flight; IMC (Instrument) means the weather is below that minimum and requires flight by instrument.</p><div id="weather" class="chart"></div><div class="weather-key"><span><i style="background:#ec6820"></i>IMC (Instrument)</span><span><i style="background:#328aeb"></i>VMC (Visual)</span></div><div id="decomposition" class="explanation"></div></section>
-<footer><p>Source: <code>data/carol_2008_2025.csv</code> · NTSB CAROL investigations, 2008–2025.</p><p>“Incidents” refers to all investigation records in this dataset, including accidents. Fatal means at least one recorded death. These charts show shares of investigated incidents, not risk per flight or flight hour. Recent years may contain incomplete investigations.</p><details><summary>How the data is counted</summary><p>Each NTSB investigation is counted once. For semicolon-separated FAR, purpose, and weather fields, the first reported value is used, following the project's cleaning approach. For purpose of flight, blank values and Unknown are combined as Unknown / missing; Public aircraft, Public aircraft - federal, Public aircraft - local, and Public aircraft - state are combined as Public aircraft. All other purposes remain separate. Blank FAR categories are grouped as other / unknown. Unknown weather is included in the monthly incident denominator but excluded from weather-specific fatal shares. The map includes valid coordinates projectable to the contiguous United States, Alaska, or Hawaii; other locations and missing coordinates are counted separately. Selecting a month links charts C, B, and D; purpose and fatal-only filters apply to the map, while purpose also filters chart B.</p></details></footer>
-</main><div id="tooltip" role="tooltip" hidden></div>
-<noscript>This visualization requires JavaScript.</noscript>
-</body></html>
+<div class="progress" aria-hidden="true"><span></span></div>
+<button class="totop" type="button">↑ Top</button>
+<article>
+  <header class="hero">
+    <div class="kicker">[Kicker]</div>
+    <h1>When do aviation accidents turn deadly?</h1>
+    <p class="dek">[Dek: one-sentence summary of the story.]</p>
+    <div class="byline"><span>SI 649 · Team 3 · Chloe Yueh, Min-Yi Chen</span><span>[Publication date]</span></div>
+  </header>
+
+  <p>[Opening: the main question. Do the months with the most aviation accidents also have the most serious accidents? If not, what explains the difference?]</p>
+
+  <figure class="chart" data-chart="a"><div class="loading">Loading chart A…</div></figure>
+  <p>[Text after A: what these percentages mean, and what they do not.]</p>
+
+  <h2>[Section heading]</h2>
+  <p>[Bridge A to B: Most of these events involve small-plane flying. So when are they most common, and when are they most serious?]</p>
+  <figure class="chart" data-chart="b"><div class="loading">Loading chart B…</div></figure>
+  <p>[Text after B: define "most serious" as the highest share of events with at least one death.]</p>
+
+  <hr class="break">
+
+  <p>[Bridge B to C: Why are events from October to January fatal more often?]</p>
+  <figure class="chart" data-chart="c"><div class="loading">Loading chart C…</div></figure>
+  <p>[Text after C: context and limits.]</p>
+  <figure class="chart" data-chart="d"><div class="loading">Loading chart D…</div></figure>
+  <p>[Text after D: weather explains about half, flight purpose almost none. Patterns, not proof of cause.]</p>
+
+  <blockquote class="pull"><span>[Pull quote: the one sentence readers should remember.]</span></blockquote>
+
+  <h2>[Section heading]</h2>
+  <p>[Bridge to the map: explore where each kind of flying happens.]</p>
+  <figure class="chart" data-chart="e"><div class="loading">Loading map…</div></figure>
+
+  <footer class="endnotes">
+    <p>[Closing: limitations. No flight hours, so these are shares of events, not risk per flight. Not causal. Part of the gap is unexplained.]</p>
+    <p class="note">Source: NTSB CAROL, 2008–2025.</p>
+  </footer>
+</article>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="js/common.js"></script>
+<script src="js/chartA.js"></script>
+<script src="js/chartB.js"></script>
+<script src="js/chartC.js"></script>
+<script src="js/chartD.js"></script>
+<script src="js/chartE.js"></script>
+<script src="js/main.js"></script>
+<script>
+// Page motion only. Charts are not touched.
+(function () {
+  const bar = document.querySelector(".progress span");
+  const top = document.querySelector(".totop");
+  top.addEventListener("click", () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  });
+
+  function onScroll() {
+    const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+    const done = max > 0 ? Math.min(1, y / max) : 0;
+    bar.style.transform = `scaleX(${done})`;
+    top.classList.toggle("show", done > 0.55);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  onScroll();
+
+  if (!("IntersectionObserver" in window)) return;
+  const items = document.querySelectorAll("article > :not(header)");
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -40px 0px" });
+  items.forEach(el => el.classList.add("reveal"));
+
+  // wait for the charts to be drawn, so they have their real height and can fade in
+  let started = false;
+  const start = () => { if (!started) { started = true; items.forEach(el => io.observe(el)); } };
+  new MutationObserver((_, mo) => { mo.disconnect(); requestAnimationFrame(start); })
+    .observe(document.querySelector("figure.chart"), { childList: true });
+  setTimeout(start, 2000);   // fallback if the data does not load
+})();
+</script>
+</body>
+</html>

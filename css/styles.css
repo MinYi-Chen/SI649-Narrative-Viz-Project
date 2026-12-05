@@ -1,0 +1,133 @@
+:root{
+  --ink:#1F2A37; --text-gray:#5B6470; --line:#E5E7EB; --panel:#F5F6F8; --dusk:#EFF0F2;
+  --slate:#5F7285; --brick:#B5412F; --oxblood:#7A261C;
+  --sky:#3F8FC4; --storm:#6E4E8E; --mist:#B8BCC2;
+
+  /* article text is serif, charts and labels are sans */
+  --serif:"Source Serif 4","Noto Serif TC",Georgia,serif;
+  --sans:"Source Sans 3","Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --measure:760px;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:#fff;color:var(--ink);
+  font:400 19px/1.7 var(--serif);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+
+/* charts use the full 1000px; text sits in a centered reading column */
+article{max-width:1080px;margin:0 auto;padding:0 40px 96px}
+p{margin:0 0 22px}
+article > p, article > h2, article > blockquote, .hero, .endnotes{
+  max-width:var(--measure);margin-left:auto;margin-right:auto;
+}
+
+/* hero */
+.hero{padding:72px 0 0;margin-bottom:40px}
+.kicker{font:700 13px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text-gray);margin-bottom:14px}
+h1{font:700 46px/1.1 var(--serif);letter-spacing:-.012em;margin:0 0 18px;text-wrap:balance}
+.dek{font-size:19px;line-height:1.5;color:var(--text-gray);margin:0 0 28px}
+.byline{
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 24px;
+  font:500 14px/1.5 var(--sans);color:var(--text-gray);
+  position:relative;padding:11px 0;
+}
+.byline::before,.byline::after{content:"";position:absolute;left:0;width:100%;height:1px;transform-origin:left}
+.byline::before{top:0;background:var(--ink)}
+.byline::after{bottom:0;background:var(--line)}
+
+/* section breaks */
+h2{font:700 26px/1.28 var(--serif);letter-spacing:-.005em;margin-top:64px;margin-bottom:20px;text-wrap:balance}
+hr.break{width:48px;margin:64px auto;border:0;border-top:2px solid var(--ink)}
+
+/* pull quote */
+.pull{
+  margin-top:56px;margin-bottom:56px;padding:22px 0;
+  position:relative;border-bottom:1px solid var(--line);
+  font:600 24px/1.42 var(--serif);text-wrap:balance;
+}
+.pull > span{display:block}
+
+/* figures */
+figure.chart{
+  position:relative;margin:64px 0 80px;padding:22px 0 0;background:#fff;
+  font:400 15px/1.55 var(--sans);font-variant-numeric:lining-nums tabular-nums;
+}
+figure.chart::before,.pull::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--ink);transform-origin:left}
+figure.chart .loading{color:var(--text-gray)}
+button{font:inherit;border-radius:0}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* shared chart typography */
+.fig-title{font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance}
+.fig-sub{font-size:16px;color:var(--text-gray);margin:4px 0 18px}
+.fig-head{font-size:15px;font-weight:600}
+.fig-key{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;margin-bottom:10px}
+.fig-note{font-size:13px;line-height:1.6;color:var(--text-gray);margin-top:18px;max-width:880px}
+.stat{font-size:28px;font-weight:700}
+
+/* chart controls: square, light border, ink when selected */
+.btn{font:600 14px/1.4 var(--sans);color:var(--ink);background:#fff;border:1px solid var(--line);padding:5px 14px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn[aria-pressed="true"]{color:#fff;background:var(--ink);border-color:var(--ink)}
+.btn:disabled{color:var(--text-gray);font-weight:400;cursor:default}
+.btn.small{font-size:13px;padding:2px 10px}
+.card-btn{color:var(--ink);background:#fff;border:1px solid var(--line);text-align:left;padding:6px 10px;line-height:1.25;cursor:pointer}
+.card-btn:hover{border-color:var(--ink)}
+.card-btn[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.select{display:flex;justify-content:space-between;align-items:center;gap:8px;list-style:none;cursor:pointer;
+  font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);padding:3px 8px}
+.select:hover,details[open] > .select{border-color:var(--ink)}
+figure.chart input[type="checkbox"],figure.chart input[type="radio"]{
+  appearance:none;-webkit-appearance:none;flex:none;display:grid;place-content:center;
+  width:13px;height:13px;margin:0;background:#fff;border:1px solid var(--text-gray);cursor:pointer}
+figure.chart input:checked{background:var(--c,var(--ink));border-color:var(--c,var(--ink))}
+figure.chart input:checked::after{content:"";width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+figure.chart label:has(input:checked){font-weight:600}
+.tip{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;background:#fff;border:1px solid var(--ink);padding:7px 10px;font-size:14px;line-height:1.5}
+
+/* limitations and source */
+.endnotes{margin-top:64px;padding-top:22px;border-top:1px solid var(--ink);font-size:15px;line-height:1.65;color:var(--text-gray)}
+.note{font:400 13px/1.55 var(--sans);color:var(--text-gray);margin:0}
+
+/* reading progress bar */
+.progress{position:fixed;left:0;top:0;width:100%;height:4px;background:var(--line);z-index:10}
+.progress span{display:block;height:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+
+/* page motion: skipped for readers who turn motion off */
+@media screen and (prefers-reduced-motion:no-preference){
+  .hero > *{animation:rise .7s cubic-bezier(.2,.6,.2,1) both}
+  .hero > :nth-child(2){animation-delay:.1s}
+  .hero > :nth-child(3){animation-delay:.2s}
+  .hero > :nth-child(4){animation-delay:.3s}
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.6,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  hr.break.reveal{width:0;transform:none;transition:opacity .6s ease,width .8s ease .1s}
+  hr.break.reveal.in{width:48px}
+
+  /* 1 and 2: the top rule draws first, then the content fades in */
+  figure.chart.reveal,.pull.reveal{opacity:1;transform:none;transition:none}
+  figure.chart.reveal::before,.pull.reveal::before{transform:scaleX(0);transition:transform .7s cubic-bezier(.6,0,.2,1)}
+  figure.chart.reveal.in::before,.pull.reveal.in::before{transform:none}
+  figure.chart.reveal > *,.pull.reveal > *{opacity:0;transform:translateY(14px);transition:opacity .6s ease .4s,transform .6s cubic-bezier(.2,.6,.2,1) .4s}
+  figure.chart.reveal.in > *,.pull.reveal.in > *{opacity:1;transform:none}
+
+  /* 3: byline rules draw after the hero has risen */
+  .byline::before,.byline::after{animation:draw .8s cubic-bezier(.6,0,.2,1) .7s both}
+}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* 5: back to top */
+.totop{position:fixed;right:24px;bottom:24px;z-index:9;border:1px solid var(--ink);background:#fff;color:var(--ink);
+  padding:8px 14px;font:600 13px/1.4 var(--sans);cursor:pointer;opacity:0;visibility:hidden}
+.totop.show{opacity:1;visibility:visible}
+.totop:hover{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:no-preference){
+  .totop{transition:opacity .3s ease,visibility .3s,background .2s,color .2s}
+}
+@media print{
+  .progress,.totop{display:none}
+  .reveal,.reveal > *{opacity:1!important;transform:none!important}
+  .reveal::before{transform:none!important}
+}
