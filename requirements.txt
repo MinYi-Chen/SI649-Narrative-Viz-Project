@@ -1,4 +1,4 @@
-# Optional: data preparation in final.ipynb.
+# For eda.ipynb (data preparation and exploration).
 # The static D3 website requires no Python packages or npm installation.
 jupyter
 pandas

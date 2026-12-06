@@ -26,19 +26,19 @@
   <p>[Text after A: what these percentages mean, and what they do not.]</p>
 
   <h2>[Section heading]</h2>
-  <p>[Bridge A to B: Most of these events involve small-plane flying. So when are they most common, and when are they most serious?]</p>
+  <p>[Bridge A to B: Most of these events involve personal flying. So when are events most common, and when are they most serious? Define &quot;most serious&quot; here: the highest share of events with at least one death.]</p>
   <figure class="chart" data-chart="b"><div class="loading">Loading chart B…</div></figure>
-  <p>[Text after B: define "most serious" as the highest share of events with at least one death.]</p>
+  <p>[Text after B: July still has the most fatal events (499) and deaths (859). Our comparison is about the share, not the count.]</p>
 
   <hr class="break">
 
-  <p>[Bridge B to C: Why are events from October to January fatal more often?]</p>
+  <p>[Bridge B to C: Why are events from October to January fatal more often? Explain VMC and IMC in plain words.]</p>
   <figure class="chart" data-chart="c"><div class="loading">Loading chart C…</div></figure>
-  <p>[Text after C: context and limits.]</p>
+  <p>[Text after C: context and limits. For example, February has many IMC events (8.0%) but an average fatal share (16.8%).]</p>
   <figure class="chart" data-chart="d"><div class="loading">Loading chart D…</div></figure>
-  <p>[Text after D: weather explains about half, flight purpose almost none. Patterns, not proof of cause.]</p>
+  <p>[Text after D: with the same weather mix, the gap is about half as large; with the same flight purposes, it barely changes. Patterns, not proof of cause.]</p>
 
-  <blockquote class="pull"><span>[Pull quote: the one sentence readers should remember.]</span></blockquote>
+  <blockquote class="pull"><span>[Pull quote: the one sentence readers should remember. If not used, delete this whole blockquote.]</span></blockquote>
 
   <h2>[Section heading]</h2>
   <p>[Bridge to the map: explore where each kind of flying happens.]</p>
@@ -46,7 +46,16 @@
 
   <footer class="endnotes">
     <p>[Closing: limitations. No flight hours, so these are shares of events, not risk per flight. Not causal. Part of the gap is unexplained.]</p>
-    <p class="note">Source: NTSB CAROL, 2008–2025.</p>
+    <div class="sources">
+      <b>Sources</b>
+      <ul>
+        <li>Data: National Transportation Safety Board, <a href="https://www.ntsb.gov/Pages/carol.aspx">CAROL aviation investigations</a>, 2008–2025 (downloaded [date]).</li>
+        <li>Definitions of IMC and VMC: Federal Aviation Administration, Pilot/Controller Glossary, <a href="https://www.faa.gov/air_traffic/publications/atpubs/pcg_html/glossary-i.html">I</a> and <a href="https://www.faa.gov/air_traffic/publications/atpubs/pcg_html/glossary-v.html">V</a>.</li>
+        <li>Midwest states: U.S. Census Bureau, <a href="https://www.census.gov/programs-surveys/popest/about/glossary/geo-terms.html">geographic terms and definitions</a>.</li>
+        <li>Map outline: <a href="https://github.com/topojson/us-atlas">us-atlas</a>, from U.S. Census Bureau boundaries.</li>
+        <li>Charts built with <a href="https://d3js.org">D3</a> and <a href="https://github.com/topojson/topojson-client">topojson-client</a>.</li>
+      </ul>
+    </div>
   </footer>
 </article>
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>

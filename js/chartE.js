@@ -12,7 +12,7 @@ window.charts = window.charts || {};
   // color families (type indexes): personal and shows, training and testing, work, passengers and business
   const FAMILIES = [["Personal & shows", [0, 10]], ["Training & testing", [1, 8]], ["Work", [2, 3, 7, 9]], ["Passengers & business", [4, 5, 6]]];
   const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const SUMMER = [5, 6, 7], WINTER = [9, 10, 11, 0];      // month indexes
+  const SUMMER = [5, 6, 7], OCT_JAN = [9, 10, 11, 0];      // month indexes
   const MIDWEST = new Set(["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"]);   // U.S. Census Bureau
   const STATE_NAMES = {
     AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
@@ -27,7 +27,7 @@ window.charts = window.charts || {};
   const PRESETS = [
     { key: "all", label: "All events", types: [], weather: [], months: [] },
     { key: "crop", label: "Summer crop spraying", types: [CROP], weather: [], months: SUMMER },
-    { key: "winter", label: "Winter, poor visibility", types: [], weather: [1], months: WINTER }
+    { key: "imc", label: "IMC, Oct–Jan", types: [], weather: [1], months: OCT_JAN }
   ];
 
   window.charts.e = function (events, el) {
@@ -163,7 +163,7 @@ window.charts = window.charts || {};
     const allTypes = option(typeDd, "checkbox", null, "All types", () => { sel.types.clear(); update(); });
     const typeRows = typeOrder.map(i => ({ i, ...option(typeDd, "checkbox", TYPES[i][2], TYPES[i][1], () => { toggle(sel.types, i); update(); }) }));
     typeRows.forEach(t => { if (typeGroups.some(g => g[0] === t.i)) t.row.style.borderTop = `1px solid ${C.line}`; });
-    const weatherDd = dropdown($(".e-weather"), 175);
+    const weatherDd = dropdown($(".e-weather"), 215);
     const allWeather = option(weatherDd, "checkbox", null, "All weather", () => { sel.weather.clear(); update(); });
     const weatherRows = WEATHER.map((w, i) => ({ i, ...option(weatherDd, "checkbox", w[2], w[1], () => { toggle(sel.weather, i); update(); }) }));
     const outcomeDd = dropdown($(".e-outcome"), 130);
@@ -237,7 +237,10 @@ window.charts = window.charts || {};
         const mid = list => list.filter(q => MIDWEST.has(q.state)).length;
         return `In June–August, <b>${pct(mid(inS), inS.length)}</b> of crop-spraying events were in the Midwest (outlined), compared with ${pct(mid(out), out.length)} in the other months.`;
       }
-      if (p.key === "winter") return `<b>${pct(D.f, D.n)}</b> of poor-visibility events in October–January were fatal, compared with ${pct(allFatal, pts.length)} of all events.`;
+      if (p.key === "imc") {
+        const rest = pts.filter(q => q.weather === 1 && !OCT_JAN.includes(q.month));
+        return `<b>${pct(D.f, D.n)}</b> of IMC events in October–January were fatal, and ${pct(rest.filter(q => q.fatal).length, rest.length)} in February–September. IMC events are often fatal in both periods.`;
+      }
       return `Personal flying is ${pct(typeTotal.get(PERSONAL), pts.length)} of all events, so its dots are drawn lighter and underneath the others.`;
     }
     function summaryHtml() {

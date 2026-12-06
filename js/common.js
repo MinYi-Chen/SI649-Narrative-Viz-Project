@@ -25,10 +25,10 @@ window.TYPE_COLORS = {
 window.typeLabel = v => v.replace(/ \(.*\)$/, "");          // drop the "(Part ...)" note
 window.UNCLASSIFIED = ["Multiple aircraft (mixed)", "Unknown"];   // shown together as one group
 window.UNCLASSIFIED_LABEL = "Not classified";
-// The CSV only has the codes VMC / IMC / Unknown; the plain words are written here once.
+// The CSV only has the codes VMC / IMC / Unknown; the longer names are written here once.
 window.WEATHER = [
-  ["VMC", "Good visibility (VMC)", COLORS.sky],
-  ["IMC", "Poor visibility (IMC)", COLORS.storm],
+  ["VMC", "VMC (visual conditions)", COLORS.sky],
+  ["IMC", "IMC (instrument conditions)", COLORS.storm],
   ["Unknown", "Weather unknown", COLORS.mist]
 ];
 
