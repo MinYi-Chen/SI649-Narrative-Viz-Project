@@ -53,7 +53,8 @@ figure.chart{
   position:relative;margin:64px 0 80px;padding:22px 0 0;background:#fff;
   font:400 15px/1.55 var(--sans);font-variant-numeric:lining-nums tabular-nums;
 }
-figure.chart::before,.pull::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--ink);transform-origin:left}
+figure.chart::before{display:none}
+.pull::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--ink);transform-origin:left}
 figure.chart .loading{color:var(--text-gray)}
 button{font:inherit;border-radius:0}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -91,6 +92,7 @@ figure.chart label:has(input:checked){font-weight:600}
 .sources{font:400 13px/1.7 var(--sans)}
 .sources ul{margin:6px 0 0;padding-left:18px}
 .endnotes a{color:inherit}
+article > p a{color:inherit;text-underline-offset:3px}
 
 /* reading progress bar */
 .progress{position:fixed;left:0;top:0;width:100%;height:4px;background:var(--line);z-index:10}
