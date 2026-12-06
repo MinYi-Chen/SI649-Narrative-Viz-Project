@@ -1,6 +1,6 @@
 # SI 649 Narrative Visualization: When do aviation accidents turn deadly?
 
-An article with five interactive D3 charts about U.S. aviation events investigated by the NTSB, 2008-2025.
+An article with five interactive D3 charts about U.S. aviation incidents investigated by the NTSB, 2008-2025.
 
 ## Files
 

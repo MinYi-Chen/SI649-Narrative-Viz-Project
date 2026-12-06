@@ -5,7 +5,7 @@ window.charts = window.charts || {};
   const C = COLORS;
   const ATLAS_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json";   // already projected to 975 x 610
   const MAP_W = 975, MAP_H = 610, BORDER = "#A3AAB4";
-  // [value in the data, name, color], in the order of TYPE_COLORS. The last one collects unclassified events.
+  // [value in the data, name, color], in the order of TYPE_COLORS. The last one collects unclassified incidents.
   const TYPES = Object.entries(TYPE_COLORS).map(([v, color]) => [v, typeLabel(v), color])
     .concat([[null, UNCLASSIFIED_LABEL, "#8A9099"]]);
   const PERSONAL = 0, CROP = 2, OTHER = 11;
@@ -25,21 +25,21 @@ window.charts = window.charts || {};
   };
   const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name, code]));
   const PRESETS = [
-    { key: "all", label: "All events", types: [], weather: [], months: [] },
+    { key: "all", label: "All incidents", types: [], weather: [], months: [] },
     { key: "crop", label: "Summer crop spraying", types: [CROP], weather: [], months: SUMMER },
     { key: "imc", label: "IMC, Oct–Jan", types: [], weather: [1], months: OCT_JAN }
   ];
 
-  window.charts.e = function (events, el) {
+  window.charts.e = function (incidents, el) {
     const n = fmt;
     const pct = (part, whole) => whole ? (part / whole * 100).toFixed(1) + "%" : "–";
     const parseDate = d3.timeParse("%Y-%m-%d"), dateFmt = d3.timeFormat("%b %-d, %Y");
 
-    // ---------- prepare events ----------
+    // ---------- prepare incidents ----------
     const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
     const typeIdx = new Map(TYPES.map((t, i) => [t[0], i]));
     const wIdx = new Map(WEATHER.map((w, i) => [w[0], i]));
-    const pts = events.map(e => ({
+    const pts = incidents.map(e => ({
       e,
       xy: e.lat === null || e.lon === null ? null : proj([e.lon, e.lat]),
       type: typeIdx.has(e.purpose) ? typeIdx.get(e.purpose) : OTHER,
@@ -76,8 +76,8 @@ window.charts = window.charts || {};
 
     el.innerHTML = `
       <style>.e-dd summary::-webkit-details-marker{display:none}</style>
-      <div class="fig-title">Where and when do aviation events happen, and how often are they fatal?</div>
-      <div class="fig-sub">United States, ${YEARS[0]}–${YEARS[YEARS.length - 1]}. Filter the events yourself, or try an example. Hover a dot or a state for details; click a state to zoom in.</div>
+      <div class="fig-title">Where and when do aviation incidents happen, and how often are they fatal?</div>
+      <div class="fig-sub">United States, ${YEARS[0]}–${YEARS[YEARS.length - 1]}. Filter the incidents yourself, or try an example. Hover a dot or a state for details; click a state to zoom in.</div>
       <div style="background:${C.panel};padding:10px 12px">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><span class="e-all" style="display:contents"></span><span style="font-weight:600;margin:0 4px 0 18px">Examples</span><span class="e-presets" style="display:contents"></span></div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;border-top:1px solid ${C.line};margin-top:10px;padding-top:10px">
@@ -92,7 +92,7 @@ window.charts = window.charts || {};
           <div class="e-mw" style="position:relative">
             <canvas class="e-cv" style="display:block;width:100%"></canvas>
             <button class="e-back btn" type="button" style="display:none;position:absolute;left:0;top:0">← Back to US</button>
-            <div class="e-peek" aria-live="polite" style="display:none;position:absolute;right:0;top:0;pointer-events:none;background:#fff;border:1px solid ${C.ink};padding:3px 8px;font-size:14px"></div>
+            <div class="e-peek" aria-live="polite" style="display:none;position:absolute;right:0;top:0;pointer-incidents:none;background:#fff;border:1px solid ${C.ink};padding:3px 8px;font-size:14px"></div>
             <div class="e-msg" style="position:absolute;left:0;top:0;color:${C.gray}">Loading map…</div>
             <div class="e-tip tip" role="status" style="display:none"></div>
           </div>
@@ -100,24 +100,24 @@ window.charts = window.charts || {};
         </div>
         <div class="e-side" style="flex:0 0 250px;min-width:0">
           <div class="e-summary" style="padding-top:2px"></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 4px"><span style="font-weight:600">States with most events</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 4px"><span style="font-weight:600">States with most incidents</span></div>
           <div class="e-states"></div>
         </div>
       </div>
       <div class="e-time" style="display:flex;gap:24px;margin-top:22px">
         <div style="flex:2 1 0;min-width:0">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Events by month</b><button class="e-mclear" type="button">All months</button></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Incidents by month</b><button class="e-mclear" type="button">All months</button></div>
           <div class="e-mread" aria-live="polite" style="height:22px;line-height:22px;margin:3px 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
           <svg class="e-ms" style="display:block;width:100%;overflow:visible;user-select:none;-webkit-user-select:none"></svg>
         </div>
         <div style="flex:3 1 0;min-width:0">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Events by year</b><button class="e-yclear" type="button">All years</button></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Incidents by year</b><button class="e-yclear" type="button">All years</button></div>
           <div class="e-yread" aria-live="polite" style="height:22px;line-height:22px;margin:3px 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
           <svg class="e-ys" style="display:block;width:100%;overflow:visible;user-select:none;-webkit-user-select:none;touch-action:none"></svg>
         </div>
       </div>
-      <div class="fig-note">These are counts of events, not rates: the data has no flight hours or spraying volumes. In the time charts, brick = fatal and slate = not fatal; they follow your other filters.
-        Not drawn on the map: ${n(noCoord)} events without coordinates, ${n(offPR)} in Puerto Rico and ${n(offMap.length - offPR)} in other territories or offshore. ${n(noState)} events list no state and are left out of state totals. A few recorded coordinates do not match the listed state; state totals use the listed state. Midwest = the 12 states in the U.S. Census Bureau definition.<br>Source: NTSB CAROL.</div>`;
+      <div class="fig-note">These are counts of incidents, not rates: the data has no flight hours or spraying volumes. In the time charts, brick = fatal and slate = not fatal; they follow your other filters.
+        Not drawn on the map: ${n(noCoord)} incidents without coordinates, ${n(offPR)} in Puerto Rico and ${n(offMap.length - offPR)} in other territories or offshore. ${n(noState)} incidents list no state and are left out of state totals. A few recorded coordinates do not match the listed state; state totals use the listed state. Midwest = the 12 states in the U.S. Census Bureau definition.<br>Source: NTSB CAROL.</div>`;
 
     const $ = s => el.querySelector(s);
     const cv = $(".e-cv"), mw = $(".e-mw"), tip = $(".e-tip"), back = $(".e-back"), ys = $(".e-ys"), ms = $(".e-ms");
@@ -235,26 +235,26 @@ window.charts = window.charts || {};
         const crop = pts.filter(q => q.type === CROP);
         const inS = crop.filter(q => SUMMER.includes(q.month)), out = crop.filter(q => !SUMMER.includes(q.month));
         const mid = list => list.filter(q => MIDWEST.has(q.state)).length;
-        return `In June–August, <b>${pct(mid(inS), inS.length)}</b> of crop-spraying events were in the Midwest (outlined), compared with ${pct(mid(out), out.length)} in the other months.`;
+        return `In June–August, <b>${pct(mid(inS), inS.length)}</b> of crop-spraying incidents were in the Midwest (outlined), compared with ${pct(mid(out), out.length)} in the other months.`;
       }
       if (p.key === "imc") {
         const rest = pts.filter(q => q.weather === 1 && !OCT_JAN.includes(q.month));
-        return `<b>${pct(D.f, D.n)}</b> of IMC events in October–January were fatal, and ${pct(rest.filter(q => q.fatal).length, rest.length)} in February–September. IMC events are often fatal in both periods.`;
+        return `<b>${pct(D.f, D.n)}</b> of IMC incidents in October–January were fatal, and ${pct(rest.filter(q => q.fatal).length, rest.length)} in February–September. IMC incidents are often fatal in both periods.`;
       }
-      return `Personal flying is ${pct(typeTotal.get(PERSONAL), pts.length)} of all events, so its dots are drawn lighter and underneath the others.`;
+      return `Personal flying is ${pct(typeTotal.get(PERSONAL), pts.length)} of all incidents, so its dots are drawn lighter and underneath the others.`;
     }
     function summaryHtml() {
       const share = D.n ? D.f / D.n * 100 : 0, base = allFatal / pts.length * 100;
       const row = (label, v, color) => `<div style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px"><span style="width:70px">${label}</span><span style="flex:1;background:${C.panel};height:9px"><span style="display:block;height:9px;width:${v}%;background:${color}"></span></span><span style="width:46px;text-align:right">${v.toFixed(1)}%</span></div>`;
       let block;
-      if (!D.n) block = `<div>No events match. Remove a filter.</div>`;
+      if (!D.n) block = `<div>No incidents match. Remove a filter.</div>`;
       else if (sel.fatalOnly) block = `<div style="color:${C.gray}">Fatal share is hidden while “Fatal only” is on.</div>`;
-      else block = `<div style="font-weight:600;line-height:20px">Share of events that were fatal</div>` + row("Selection", share, C.brick) + row("All events", base, C.ink) +
+      else block = `<div style="font-weight:600;line-height:20px">Share of incidents that were fatal</div>` + row("Selection", share, C.brick) + row("All incidents", base, C.ink) +
         `<div style="color:${C.gray};line-height:18px">${D.n < 100 ? "Small group: read with care." : ""}</div>`;
       return `<div style="font-size:15px;font-weight:600;line-height:20px">${sel.state ? STATE_NAMES[sel.state] : "All locations"}</div>
         <div title="${describe()}" style="font-size:14px;color:${C.gray};line-height:18px;height:36px;overflow:hidden">${describe()}</div>
-        <div style="font-size:28px;font-weight:700;line-height:34px">${n(D.n)} <span style="font-size:15px;font-weight:400">events</span></div>
-        <div style="font-size:14px;line-height:20px"><b style="color:${C.brick}">${n(D.f)}</b> fatal events, ${n(D.deaths)} deaths</div>
+        <div style="font-size:28px;font-weight:700;line-height:34px">${n(D.n)} <span style="font-size:15px;font-weight:400">incidents</span></div>
+        <div style="font-size:14px;line-height:20px"><b style="color:${C.brick}">${n(D.f)}</b> fatal incidents, ${n(D.deaths)} deaths</div>
         <div style="font-size:14px;height:80px;margin-top:8px">${block}</div>`;
     }
 
@@ -272,7 +272,7 @@ window.charts = window.charts || {};
           <span style="flex:1;display:flex;height:10px"><span style="width:${s.f / max * 100}%;background:${C.brick}"></span><span style="width:${(s.n - s.f) / max * 100}%;background:${C.slate}"></span></span>
           <span style="width:42px;text-align:right">${n(s.n)}</span>`, () => zoomTo(on ? null : s.code));
         b.style.cssText = `display:flex;align-items:center;gap:6px;width:100%;border:1px solid ${on ? C.ink : "transparent"};background:#fff;color:${C.ink};font-size:14px;font-weight:${on ? 600 : 400};padding:2px 3px;cursor:pointer`;
-        b.title = `${STATE_NAMES[s.code]}: ${n(s.n)} events, ${n(s.f)} fatal (${pct(s.f, s.n)}). Click to zoom.`;
+        b.title = `${STATE_NAMES[s.code]}: ${n(s.n)} incidents, ${n(s.f)} fatal (${pct(s.f, s.n)}). Click to zoom.`;
       });
       if (!rows.length) box.innerHTML = `<div style="font-size:13px;color:${C.gray}">No states to list.</div>`;
     }
@@ -307,7 +307,7 @@ window.charts = window.charts || {};
       }
       const total = d3.sum(list, count), f = d3.sum(list, fatal);
       box.style.color = C.ink;
-      box.innerHTML = `<b>${name}</b>: ${n(total)} events${sel.fatalOnly ? " (fatal only)" : `, ${n(f)} fatal (${pct(f, total)})`}`;
+      box.innerHTML = `<b>${name}</b>: ${n(total)} incidents${sel.fatalOnly ? " (fatal only)" : `, ${n(f)} fatal (${pct(f, total)})`}`;
     }
     const point = (key, v) => { hovered[key] = v; readout(key); };
 
@@ -322,7 +322,7 @@ window.charts = window.charts || {};
       clearTimeout(peekTimer);
       peekTimer = setTimeout(() => { if (peek) { peek = null; drawMap(); } }, 80);
     }
-    // events for the preview: every other filter stays, the month or year filter is replaced
+    // incidents for the preview: every other filter stays, the month or year filter is replaced
     function peekDots() {
       const state = sel.state;
       sel.state = null;      // like D.dots, keep other states so they can be drawn faintly
@@ -483,7 +483,7 @@ window.charts = window.charts || {};
     }
     function stateTip(code) {
       const s = D.states.get(code) || { n: 0, f: 0 };
-      return `<b>${STATE_NAMES[code]}</b><br>${n(s.n)} events, ${n(s.f)} fatal${s.n && !sel.fatalOnly ? ` (${pct(s.f, s.n)})` : ""}<br><span style="color:${C.gray}">${code === sel.state ? "Hover a dot for details" : "Click to zoom in"}</span>`;
+      return `<b>${STATE_NAMES[code]}</b><br>${n(s.n)} incidents, ${n(s.f)} fatal${s.n && !sel.fatalOnly ? ` (${pct(s.f, s.n)})` : ""}<br><span style="color:${C.gray}">${code === sel.state ? "Hover a dot for details" : "Click to zoom in"}</span>`;
     }
     function showTip() {
       const h = hover || pinned;
@@ -583,7 +583,7 @@ window.charts = window.charts || {};
       buildTime(ms, "month", MONTHS.map(m => m[0]), d3.range(12));
     }
 
-    // open on all events, and redraw when the figure changes width
+    // open on all incidents, and redraw when the figure changes width
     let lastWidth = el.clientWidth;
     layout(); update();
     new ResizeObserver(() => { if (el.clientWidth !== lastWidth) { lastWidth = el.clientWidth; layout(); update(); } }).observe(el);
