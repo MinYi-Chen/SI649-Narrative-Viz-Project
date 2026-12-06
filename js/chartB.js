@@ -1,23 +1,23 @@
-// Chart B (Version A): events by month. All numbers appear in one fixed row above the chart.
+// Chart B (Version A): incidents by month. All numbers appear in one fixed row above the chart.
 // Click a month to pin it (up to two), click again to unpin.
 window.charts = window.charts || {};
-window.charts.b = function (events, el) {
+window.charts.b = function (incidents, el) {
   const C = COLORS;
   const SHORT = MONTHS;
   const FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const WINTER = [9,10,11,0], SUMMER = [1,2,3,4,5,6,7,8];
-  const by = d3.range(1, 13).map(m => { const r = events.filter(e => e.month === m);
+  const by = d3.range(1, 13).map(m => { const r = incidents.filter(e => e.month === m);
     return { n: r.length, fatal: r.filter(e => e.fatal).length, deaths: d3.sum(r, e => e.deaths) }; });
   const E = by.map(d => d.n), F = by.map(d => d.fatal), D = by.map(d => d.deaths), R = by.map(d => d.fatal / d.n * 100);
-  console.assert(E.join() === "1257,1371,1789,1880,2351,2828,3096,2810,2427,1974,1449,1310", "monthly events differ from the notebook");
-  console.assert(F.join() === "235,230,273,302,365,440,499,462,372,374,291,271", "monthly fatal events differ from the notebook");
+  console.assert(E.join() === "1257,1371,1789,1880,2351,2828,3096,2810,2427,1974,1449,1310", "monthly incidents differ from the notebook");
+  console.assert(F.join() === "235,230,273,302,365,440,499,462,372,374,291,271", "monthly fatal incidents differ from the notebook");
   const all = d3.sum(F) / d3.sum(E) * 100, peakE = d3.maxIndex(E), peakR = d3.maxIndex(R);
   const n = fmt, pct = v => v.toFixed(1) + "%";
 
   const btnHtml = (k, t) => `<button type="button" class="btn" data-k="${k}">${t}</button>`;
   el.innerHTML = `
-    <div class="fig-title">Events peak in summer, but a larger share are fatal from October to January</div>
-    <div class="fig-sub">Aviation events by month, 2008–2025 combined</div>
+    <div class="fig-title">Incidents peak in summer, but a larger share are fatal from October to January</div>
+    <div class="fig-sub">Aviation incidents by month, 2008–2025 combined</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${btnHtml("season", "Oct–Jan vs Feb–Sep")}${btnHtml("jd", `${FULL[peakE]} vs ${FULL[peakR]}`)}${btnHtml("clear", "Clear pins")}
       <span style="color:${C.gray};font-size:14px;margin-left:8px">Hover a month for its numbers. Click to pin up to two.</span></div>
     <div class="ro" aria-live="polite" style="display:flex;gap:48px;flex-wrap:wrap;padding:8px 0;margin:12px 0 4px;min-height:98px"></div>
@@ -43,17 +43,17 @@ window.charts.b = function (events, el) {
     let s = "";
     [[t1 - 14, h1 + 14], [t2, h2]].forEach(p => { s += rect(L, p[0], cw, p[1], C.dusk) + rect(L + cw * 9, p[0], cw * 3, p[1], C.dusk); });
     s += text(cx(0), t1 - 2, "Oct–Jan", { size: 13, fill: C.gray }) + text(cx(10), t1 - 2, "Oct–Jan", { size: 13, fill: C.gray });
-    s += text(0, 9, "Number of events", { anchor: "start", weight: 600, size: 15 });
-    s += text(0, t2 - 11, `Share that were fatal (dashed: all events, ${pct(all)})`, { anchor: "start", weight: 600, size: 15 });
+    s += text(0, 9, "Number of incidents", { anchor: "start", weight: 600, size: 15 });
+    s += text(0, t2 - 11, `Share that were fatal (dashed: all incidents, ${pct(all)})`, { anchor: "start", weight: 600, size: 15 });
     [[y1, y1.ticks(4), ""], [y2, y2.ticks(3), "%"]].forEach(([y, t, u]) => t.forEach(v => {
       s += `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? C.line : C.gray}"/>` + text(L - 6, y(v) + 4, n(v) + u, { size: 13, fill: C.gray, anchor: "end" }); }));
     s += `<line x1="${L}" x2="${W - 4}" y1="${y2(all)}" y2="${y2(all)}" stroke="${C.ink}" stroke-dasharray="4 3"/>`;
     E.forEach((v, i) => { s += `<g class="m" data-i="${i}">` + rect(cx(i) - bw / 2, y1(v), bw, Math.max(0, y1(F[i]) - y1(v) - 1.5), C.slate) + rect(cx(i) - bw / 2, y1(F[i]), bw, y1(0) - y1(F[i]), C.brick) + "</g>"; });
     s += `<polyline fill="none" stroke="${C.brick}" stroke-width="2" points="${R.map((v, i) => cx(i) + "," + y2(v)).join(" ")}"/>`;
     R.forEach((v, i) => { s += `<g class="m" data-i="${i}">` + rect(cx(i) - 3.5, y2(v) - 3.5, 7, 7, C.brick, 'stroke="#fff" stroke-width="1.5"') + "</g>"; });
-    s += `<g class="ann">${text(cx(peakE), y1(E[peakE]) - 7, `${FULL[peakE]}: most events (${n(E[peakE])})`, { weight: 600 })}</g><g class="lab"></g>`;
+    s += `<g class="ann">${text(cx(peakE), y1(E[peakE]) - 7, `${FULL[peakE]}: most incidents (${n(E[peakE])})`, { weight: 600 })}</g><g class="lab"></g>`;
     SHORT.forEach((m, i) => { s += `<rect class="xb" data-i="${i}" x="${cx(i) - Math.min(20, cw / 2 - 1)}" y="${H - 23}" width="${Math.min(40, cw - 2)}" height="20" fill="transparent"/><text class="xt" data-i="${i}" x="${cx(i)}" y="${H - 9}" font-size="13" text-anchor="middle" fill="${C.gray}">${m}</text>`; });
-    SHORT.forEach((m, i) => { s += `<rect class="hit" data-i="${i}" x="${L + cw * i}" y="16" width="${cw}" height="${H - 16}" fill="transparent" tabindex="0" role="button" style="cursor:pointer;outline:none" aria-label="${FULL[i]}: ${n(E[i])} events, ${F[i]} fatal, ${pct(R[i])}, ${D[i]} deaths"/>`; });
+    SHORT.forEach((m, i) => { s += `<rect class="hit" data-i="${i}" x="${L + cw * i}" y="16" width="${cw}" height="${H - 16}" fill="transparent" tabindex="0" role="button" style="cursor:pointer;outline:none" aria-label="${FULL[i]}: ${n(E[i])} incidents, ${F[i]} fatal, ${pct(R[i])}, ${D[i]} deaths"/>`; });
     svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s;
     g = { W, L, cw, H, cx, y1, y2 };
     svg.querySelectorAll(".hit").forEach(h => { const i = +h.dataset.i;
@@ -72,8 +72,8 @@ window.charts.b = function (events, el) {
   function reset(k) { pins = k === "jd" ? [peakE, peakR] : []; hov = null; show(); }
 
   // ---- readout row ----
-  const monthItem = i => ({ name: FULL[i], share: R[i], line: `${n(E[i])} events · ${n(F[i])} fatal · ${n(D[i])} deaths`, v: [E[i], F[i], D[i]] });
-  const seasonItem = (name, m) => { const a = d3.sum(m, i => F[i]), b = d3.sum(m, i => E[i]); return { name, share: a / b * 100, line: `${n(a)} of ${n(b)} events` }; };
+  const monthItem = i => ({ name: FULL[i], share: R[i], line: `${n(E[i])} incidents · ${n(F[i])} fatal · ${n(D[i])} deaths`, v: [E[i], F[i], D[i]] });
+  const seasonItem = (name, m) => { const a = d3.sum(m, i => F[i]), b = d3.sum(m, i => E[i]); return { name, share: a / b * 100, line: `${n(a)} of ${n(b)} incidents` }; };
   function row(items) {
     const hi = items.length === 2 ? Math.max(items[0].share, items[1].share) : null;
     ro.innerHTML = items.map(d => `<div style="min-width:230px"><div class="fig-head">${d.name}</div>

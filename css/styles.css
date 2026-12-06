@@ -137,3 +137,7 @@ article > p a{color:inherit;text-underline-offset:3px}
   .reveal,.reveal > *{opacity:1!important;transform:none!important}
   .reveal::before{transform:none!important}
 }
+/* Method notes stay in the article's reading column. */
+.endnotes h2{margin-top:0;font-size:22px}
+.limitations{margin:0 0 24px;padding-left:20px}
+.limitations li{margin-bottom:12px}

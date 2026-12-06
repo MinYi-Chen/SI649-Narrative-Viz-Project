@@ -1,22 +1,22 @@
 // Chart D: fatal share in Feb–Sep and Oct–Jan, as it happened and with the same weather or purpose mix.
 // "Same mix" = give each weather type (or flight purpose) the same weight in both seasons
-// (its share of all events) and keep each season's own fatal share inside that type.
+// (its share of all incidents) and keep each season's own fatal share inside that type.
 window.charts = window.charts || {};
 (function () {
   const C = COLORS;
   const WINTER = [10, 11, 12, 1];            // calendar months, Oct to Jan
   const WX = [["IMC", C.storm], ["VMC", C.sky], ["Unknown", C.mist]];
 
-  window.charts.d = function (events, el) {
+  window.charts.d = function (incidents, el) {
     const isWinter = e => WINTER.includes(e.month);
-    const winter = events.filter(isWinter), rest = events.filter(e => !isWinter(e));
+    const winter = incidents.filter(isWinter), rest = incidents.filter(e => !isWinter(e));
     const rate = rows => rows.filter(e => e.fatal).length / rows.length * 100;
     const actual = rate(winter) - rate(rest);
-    // fatal share of each season if both had the mix of all events
+    // fatal share of each season if both had the mix of all incidents
     function matched(key) {
       let s = 0, w = 0;
-      d3.group(events, key).forEach(rows => {
-        const share = rows.length / events.length;
+      d3.group(incidents, key).forEach(rows => {
+        const share = rows.length / incidents.length;
         s += share * rate(rows.filter(e => !isWinter(e)));
         w += share * rate(rows.filter(isWinter));
       });
@@ -28,13 +28,13 @@ window.charts = window.charts || {};
     console.assert(Math.abs(actual - 3.6857) < 0.001 && Math.abs(gap(wx) - 1.9064) < 0.001 && Math.abs(gap(pu) - 3.4754) < 0.001, "D gaps differ from the notebook");
 
     const mix = rows => WX.map(([k]) => rows.filter(e => e.weather === k).length / rows.length * 100);
-    const mixRest = mix(rest), mixWinter = mix(winter), mixAll = mix(events);
+    const mixRest = mix(rest), mixWinter = mix(winter), mixAll = mix(incidents);
     const f1 = v => v.toFixed(1), pct = v => f1(v) + "%";
     const NAMES = ["Feb–Sep", "Oct–Jan"];
 
     const OPT = [
       { label: "What actually happened", v: real, mix: [mixRest, mixWinter], mixTitle: "Weather in each season",
-        say: "A larger share of events were fatal in Oct–Jan than in Feb–Sep." },
+        say: "A larger share of incidents were fatal in Oct–Jan than in Feb–Sep." },
       { label: "If both had the same weather", v: wx, mix: [mixAll, mixAll], mixTitle: "Weather, set to be the same",
         say: `The difference shrinks from ${f1(actual)} to ${f1(gap(wx))}. About half of it goes together with IMC being more common in Oct–Jan. The rest remains.` },
       { label: "If both had the same flight purposes", v: pu, mix: [mixRest, mixWinter], mixTitle: "Weather in each season", hideMix: true,
@@ -44,7 +44,7 @@ window.charts = window.charts || {};
 
     el.innerHTML = `
       <div class="fig-title">With the same weather, the gap between the seasons is about half as large</div>
-      <div class="fig-sub">Share of events that were fatal, 2008–2025</div>
+      <div class="fig-sub">Share of incidents that were fatal, 2008–2025</div>
       <div class="d-ctl" style="display:flex;gap:6px;flex-wrap:wrap;padding:0 0 18px"></div>
       <div class="d-main" style="display:flex;gap:28px">
         <div style="flex:1 1 0;min-width:0">
@@ -76,7 +76,7 @@ window.charts = window.charts || {};
           <div class="d-say" style="font-size:14px;line-height:1.55"></div>
         </div>
       </div>
-      <div class="fig-note">“Same” means each season is given the mix found in all events, while keeping its own fatal share within each group. Differences are calculated before rounding. Gray = weather unknown. A comparison of patterns, not proof of cause.<br>Source: NTSB CAROL.</div>`;
+      <div class="fig-note">“Same” means each season is given the mix found in all incidents, while keeping its own fatal share within each group. Differences are calculated before rounding. Gray = weather unknown. A comparison of patterns, not proof of cause.<br>Source: NTSB CAROL.</div>`;
 
     const $ = s => el.querySelector(s);
     let pick = 1;                              // start on the weather comparison, the point of the title

@@ -1,9 +1,9 @@
-// Each chart file registers itself: window.charts.<name> = (events, el) => { ... }
+// Each chart file registers itself: window.charts.<name> = (incidents, el) => { ... }
 window.charts = window.charts || {};
-loadEvents().then(events => {
+loadEvents().then(incidents => {
   document.querySelectorAll("figure.chart").forEach(el => {
     const draw = window.charts[el.dataset.chart];
-    if (draw) { el.innerHTML = ""; draw(events, el); }
+    if (draw) { el.innerHTML = ""; draw(incidents, el); }
   });
 }).catch(err => {
   console.error(err);

@@ -51,10 +51,10 @@ window.loadEvents = async function () {
   }));
   // Self-check against the numbers verified in the EDA notebook.
   const fatal = rows.filter(r => r.fatal).length;
-  console.assert(rows.length === 24542, "expected 24,542 events, got", rows.length);
-  console.assert(fatal === 4114, "expected 4,114 fatal events, got", fatal);
+  console.assert(rows.length === 24542, "expected 24,542 incidents, got", rows.length);
+  console.assert(fatal === 4114, "expected 4,114 fatal incidents, got", fatal);
   const unlisted = rows.filter(r => !(r.purpose in TYPE_COLORS) && !UNCLASSIFIED.includes(r.purpose));
   console.assert(!unlisted.length, "flight type without a color:", unlisted.length && unlisted[0].purpose);
-  console.log(`Loaded ${rows.length} events, ${fatal} fatal`);
+  console.log(`Loaded ${rows.length} incidents, ${fatal} fatal`);
   return rows;
 };

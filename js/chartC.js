@@ -1,4 +1,4 @@
-// Chart C: weather. Left = IMC share of events by month. Right = share that were fatal, VMC vs IMC.
+// Chart C: weather. Left = IMC share of incidents by month. Right = share that were fatal, VMC vs IMC.
 // Season cards sit above the month chart. The bars on the right follow the selected period.
 // Click a card or a month to keep it; hover a month to preview.
 window.charts = window.charts || {};
@@ -12,15 +12,15 @@ window.charts = window.charts || {};
   ];
   const H = 214, TOP = 22, BASE = 190;   // both panels share the same height and baseline
 
-  window.charts.c = function (events, el) {
+  window.charts.c = function (incidents, el) {
     const by = ALL.map(i => {
-      const r = events.filter(e => e.month === i + 1);
+      const r = incidents.filter(e => e.month === i + 1);
       const I = r.filter(e => e.weather === "IMC"), V = r.filter(e => e.weather === "VMC");
       return { E: r.length, nI: I.length, nV: V.length, fI: I.filter(e => e.fatal).length, fV: V.filter(e => e.fatal).length };
     });
     const sum = (k, m) => d3.sum(m, i => by[i][k]);
     const imcShare = m => sum("nI", m) / sum("E", m) * 100;
-    const unknown = events.filter(e => e.weather === "Unknown").length;
+    const unknown = incidents.filter(e => e.weather === "Unknown").length;
     const maxShare = d3.max(by, d => d.nI / d.E * 100);
     console.assert(by.map(d => d.nI).join() === "103,109,100,76,70,82,74,66,75,102,101,161", "IMC counts differ from the notebook");
     console.assert(by.map(d => d.fI).join() === "60,54,53,45,48,48,44,45,45,61,63,81", "IMC fatal counts differ from the notebook");
@@ -29,8 +29,8 @@ window.charts = window.charts || {};
     const n = fmt, pct = v => v.toFixed(1) + "%";
 
     el.innerHTML = `
-      <div class="fig-title">Low-visibility (IMC) events are far more often fatal, and over twice as common in Oct–Jan</div>
-      <div class="fig-sub">IMC: weather too poor to fly by sight. Aviation events, 2008–2025. Click a card or a month.</div>
+      <div class="fig-title">Low-visibility (IMC) incidents are far more often fatal, and over twice as common in Oct–Jan</div>
+      <div class="fig-sub">IMC: weather too poor to fly by sight. Aviation incidents, 2008–2025. Click a card or a month.</div>
       <div class="c-panels" style="display:grid;column-gap:32px;row-gap:24px;padding-top:4px">
         <div class="c-pl" style="min-width:0">
           <div class="fig-head" style="margin-bottom:8px">How often was the weather IMC?</div>
@@ -42,7 +42,7 @@ window.charts = window.charts || {};
           <svg class="c-sb" style="display:block;overflow:visible"></svg>
         </div>
       </div>
-      <div class="fig-note">VMC (visual meteorological conditions): visibility, distance from cloud and ceiling meet the minimums for flying by sight. IMC (instrument meteorological conditions): below those minimums.<br>Weather was unknown for ${n(unknown)} events: they count on the left but are not shown on the right. Source: NTSB CAROL.</div>`;
+      <div class="fig-note">VMC (visual meteorological conditions): visibility, distance from cloud and ceiling meet the minimums for flying by sight. IMC (instrument meteorological conditions): below those minimums.<br>Weather was unknown for ${n(unknown)} incidents: they count on the left but are not shown on the right. Source: NTSB CAROL.</div>`;
 
     const $ = s => el.querySelector(s);
     const sa = $(".c-sa"), sb = $(".c-sb"), panels = $(".c-panels");
@@ -50,7 +50,7 @@ window.charts = window.charts || {};
     const cur = () => hov || pick;
     const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 13}" fill="${o.fill || C.ink}" text-anchor="${o.anchor || "middle"}" font-weight="${o.weight || 400}">${s}</text>`;
 
-    const card = (name, share, word, a, b, col) => `<span style="display:block;font-size:14px;font-weight:600">${name}</span><span style="display:block;white-space:nowrap"><span class="stat" style="color:${col}">${pct(share)}</span> <span style="font-size:14px">${word}</span></span><span style="display:block;font-size:13px;color:${C.gray}">${n(a)} of ${n(b)} events</span>`;
+    const card = (name, share, word, a, b, col) => `<span style="display:block;font-size:14px;font-weight:600">${name}</span><span style="display:block;white-space:nowrap"><span class="stat" style="color:${col}">${pct(share)}</span> <span style="font-size:14px">${word}</span></span><span style="display:block;font-size:13px;color:${C.gray}">${n(a)} of ${n(b)} incidents</span>`;
     // ---- season cards (they are the season buttons) ----
     const cards = [["All months", null, ALL], [SEAS[0].name, 0, SEAS[0].m], [SEAS[1].name, 1, SEAS[1].m]].map(([label, k, m]) => {
       const b = document.createElement("button");
@@ -69,7 +69,7 @@ window.charts = window.charts || {};
       W = $(".c-pl").clientWidth || 480;
       const L = 38, cw = (W - L) / 12;
       let s = '<g class="dl"></g>';
-      ALL.forEach(i => { s += `<rect class="hit" data-i="${i}" x="${L + cw * i}" y="0" width="${cw}" height="${H}" fill="transparent" tabindex="0" role="button" style="cursor:pointer;outline:none" aria-label="${FULL[i]}: IMC in ${pct(imcShare([i]))} of events, ${by[i].nI} of ${by[i].E}"/>`; });
+      ALL.forEach(i => { s += `<rect class="hit" data-i="${i}" x="${L + cw * i}" y="0" width="${cw}" height="${H}" fill="transparent" tabindex="0" role="button" style="cursor:pointer;outline:none" aria-label="${FULL[i]}: IMC in ${pct(imcShare([i]))} of incidents, ${by[i].nI} of ${by[i].E}"/>`; });
       [[sa, H], [sb, H + 92]].forEach(([v, h]) => { v.setAttribute("width", W); v.setAttribute("height", h); v.setAttribute("viewBox", `0 0 ${W} ${h}`); });   // right side also covers the card row, so both baselines line up
       sa.innerHTML = s;
       sa.querySelectorAll(".hit").forEach(hit => {
@@ -115,7 +115,7 @@ window.charts = window.charts || {};
         s += tx(8, r.top + 12, r.lab, { anchor: "start", weight: 600, size: 15 });
         s += `<rect x="1" y="${r.top + 22}" width="${w}" height="44" fill="${r.col}"/>`;
         s += `<text x="${w + 10}" y="${r.top + 54}" fill="${C.ink}"><tspan font-size="28" font-weight="700">${pct(v)}</tspan><tspan font-size="15" dx="6" fill="${C.gray}">were fatal</tspan></text>`;
-        s += tx(8, r.top + 86, `${n(F)} of ${n(N)} events`, { anchor: "start", fill: C.gray });
+        s += tx(8, r.top + 86, `${n(F)} of ${n(N)} incidents`, { anchor: "start", fill: C.gray });
       });
       sb.innerHTML = s;
       $(".c-rt").textContent = `Share that were fatal, ${month !== null ? FULL[month] : (season !== null ? SEAS[season].name : "all months")}`;
