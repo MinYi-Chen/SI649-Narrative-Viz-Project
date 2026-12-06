@@ -29,8 +29,8 @@ window.charts = window.charts || {};
     const n = fmt, pct = v => v.toFixed(1) + "%";
 
     el.innerHTML = `
-      <div class="fig-title">IMC events are far more often fatal, and IMC is over twice as common in Oct–Jan</div>
-      <div class="fig-sub">Aviation events by weather, 2008–2025. Click a card or a month.</div>
+      <div class="fig-title">Low-visibility (IMC) events are far more often fatal, and over twice as common in Oct–Jan</div>
+      <div class="fig-sub">IMC: weather too poor to fly by sight. Aviation events, 2008–2025. Click a card or a month.</div>
       <div class="c-panels" style="display:grid;column-gap:32px;row-gap:24px;padding-top:4px">
         <div class="c-pl" style="min-width:0">
           <div class="fig-head" style="margin-bottom:8px">How often was the weather IMC?</div>
@@ -64,7 +64,7 @@ window.charts = window.charts || {};
     const toggleMonth = i => { pick = (pick && pick.k === "m" && pick.v === i) ? null : { k: "m", v: i }; hov = null; update(); };
 
     function build() {
-      const wide = el.clientWidth >= 640;
+      const wide = el.clientWidth >= 900;    // below this the three cards do not fit in half the width
       panels.style.gridTemplateColumns = wide ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)";   // two equal halves
       W = $(".c-pl").clientWidth || 480;
       const L = 38, cw = (W - L) / 12;

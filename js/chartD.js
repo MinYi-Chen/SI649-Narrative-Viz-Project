@@ -37,7 +37,7 @@ window.charts = window.charts || {};
         say: "A larger share of events were fatal in Oct–Jan than in Feb–Sep." },
       { label: "If both had the same weather", v: wx, mix: [mixAll, mixAll], mixTitle: "Weather, set to be the same",
         say: `The difference shrinks from ${f1(actual)} to ${f1(gap(wx))}. About half of it goes together with IMC being more common in Oct–Jan. The rest remains.` },
-      { label: "If both had the same flight purposes", v: pu, mix: [mixRest, mixWinter], mixTitle: "Weather in each season (not changed)",
+      { label: "If both had the same flight purposes", v: pu, mix: [mixRest, mixWinter], mixTitle: "Weather in each season", hideMix: true,
         say: `The difference stays about the same (${f1(actual)} to ${f1(gap(pu))}). The kinds of flying in each season do not account for it.` }
     ];
     const max = d3.scaleLinear().domain([0, real[1]]).nice(4).domain()[1] * 1.3;   // room for the labels
@@ -56,7 +56,7 @@ window.charts = window.charts || {};
                 <span class="d-val" style="position:absolute;top:0;line-height:34px;white-space:nowrap;transition:left .5s"></span>
               </span>
             </div>`).join("")}
-          <div style="border-top:1px solid ${C.line};margin-top:16px;padding-top:10px">
+          <div class="d-mixbox" style="border-top:1px solid ${C.line};margin-top:16px;padding-top:10px">
             <div class="d-mt fig-head" style="margin-bottom:8px"></div>
             <div style="display:flex;gap:10px;font-size:14px;font-weight:700;margin-bottom:2px">
               <span style="width:64px"></span><span style="width:54px;text-align:right;color:${C.storm}">IMC</span><span style="flex:1"></span><span style="width:54px;color:${C.sky}">VMC</span>
@@ -108,6 +108,7 @@ window.charts = window.charts || {};
         strip.querySelector(".d-vmc").textContent = pct(o.mix[s][1]);
       });
       $(".d-mt").textContent = o.mixTitle;
+      $(".d-mixbox").style.visibility = o.hideMix ? "hidden" : "";   // keeps its space, so nothing jumps
       $(".d-big").textContent = f1(gap(o.v));
       $(".d-say").textContent = o.say;
     }

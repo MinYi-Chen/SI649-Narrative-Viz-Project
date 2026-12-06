@@ -88,7 +88,9 @@ figure.chart label:has(input:checked){font-weight:600}
 
 /* limitations and source */
 .endnotes{margin-top:64px;padding-top:22px;border-top:1px solid var(--ink);font-size:15px;line-height:1.65;color:var(--text-gray)}
-.note{font:400 13px/1.55 var(--sans);color:var(--text-gray);margin:0}
+.sources{font:400 13px/1.7 var(--sans)}
+.sources ul{margin:6px 0 0;padding-left:18px}
+.endnotes a{color:inherit}
 
 /* reading progress bar */
 .progress{position:fixed;left:0;top:0;width:100%;height:4px;background:var(--line);z-index:10}
@@ -127,6 +129,8 @@ figure.chart label:has(input:checked){font-weight:600}
   .totop{transition:opacity .3s ease,visibility .3s,background .2s,color .2s}
 }
 @media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  figure.chart{break-inside:avoid}
   .progress,.totop{display:none}
   .reveal,.reveal > *{opacity:1!important;transform:none!important}
   .reveal::before{transform:none!important}
