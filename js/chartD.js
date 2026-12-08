@@ -76,9 +76,33 @@ window.charts = window.charts || {};
           <div class="d-say" style="font-size:14px;line-height:1.55"></div>
         </div>
       </div>
+      <button class="btn d-method-toggle" type="button" aria-expanded="false" aria-controls="d-method-note">Show calculation note</button>
+      <section class="d-method" id="d-method-note" aria-labelledby="d-method-title" hidden>
+        <h3 id="d-method-title">Matched fatal share for season <var>s</var></h3>
+        <p class="d-equation"><var>R</var>(<var>s</var>) = Σ<sub><var>w</var></sub> <var>p</var>(<var>w</var>) × <var>r</var>(<var>s</var>, <var>w</var>)</p>
+        <ul>
+          <li><var>s</var> = season (Feb–Sep or Oct–Jan)</li>
+          <li><var>w</var> = weather group (VMC, IMC, Unknown)</li>
+          <li><var>p</var>(<var>w</var>) = share of <strong>all</strong> incidents in weather <var>w</var> (the same for both seasons)</li>
+          <li><var>r</var>(<var>s</var>, <var>w</var>) = fatal incidents ÷ all incidents, in season <var>s</var> and weather <var>w</var></li>
+        </ul>
+        <h3>Gap</h3>
+        <p class="d-equation">Gap = <var>R</var>(Oct–Jan) − <var>R</var>(Feb–Sep)</p>
+        <h3>With the numbers (in %)</h3>
+        <p class="d-rounding">Weights and rates below are rounded for display; results use unrounded data.</p>
+        <p class="d-equation"><var>R</var>(Feb–Sep) = 0.944 × 14.2 <wbr>+ 0.046 × 58.6 <wbr>+ 0.011 × 24.7 <wbr>≈ 16.3%</p>
+        <p class="d-equation"><var>R</var>(Oct–Jan) = 0.944 × 16.3 <wbr>+ 0.046 × 56.7 <wbr>+ 0.011 × 26.9 <wbr>≈ 18.2%</p>
+        <p class="d-equation"><strong>Gap = 18.2 − 16.3 = 1.9 percentage points</strong></p>
+      </section>
       <div class="fig-note">“Same” means each season is given the mix found in all incidents, while keeping its own fatal share within each group. Differences are calculated before rounding. Gray = weather unknown. A comparison of patterns, not proof of cause.<br>Source: NTSB CAROL.</div>`;
 
     const $ = s => el.querySelector(s);
+    const noteToggle = $(".d-method-toggle"), note = $(".d-method");
+    noteToggle.addEventListener("click", () => {
+      note.hidden = !note.hidden;
+      noteToggle.setAttribute("aria-expanded", String(!note.hidden));
+      noteToggle.textContent = note.hidden ? "Show calculation note" : "Hide calculation note";
+    });
     let pick = 1;                              // start on the weather comparison, the point of the title
 
     const btns = OPT.map((o, i) => {
