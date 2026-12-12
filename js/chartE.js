@@ -1,19 +1,13 @@
-// Chart E: explore the map. Filter by flight type, weather, outcome, year and month.
-// Hover a dot or a state for details; click a state to zoom in.
+// Chart E: does the national pattern hold in each state?
+// The map colors each state by its Oct–Jan minus Feb–Sep difference, in fatal share or in IMC share.
+// Click a state (or choose one) to zoom in, see its incidents as dots, and compare it with the U.S.
 window.charts = window.charts || {};
 (function () {
   const C = COLORS;
   const ATLAS_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json";   // already projected to 975 x 610
-  const MAP_W = 975, MAP_H = 610, BORDER = "#A3AAB4";
-  // [value in the data, name, color], in the order of TYPE_COLORS. The last one collects unclassified incidents.
-  const TYPES = Object.entries(TYPE_COLORS).map(([v, color]) => [v, typeLabel(v), color])
-    .concat([[null, UNCLASSIFIED_LABEL, "#8A9099"]]);
-  const PERSONAL = 0, CROP = 2, OTHER = 11;
-  // color families (type indexes): personal and shows, training and testing, work, passengers and business
-  const FAMILIES = [["Personal & shows", [0, 10]], ["Training & testing", [1, 8]], ["Work", [2, 3, 7, 9]], ["Passengers & business", [4, 5, 6]]];
-  const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const SUMMER = [5, 6, 7], OCT_JAN = [9, 10, 11, 0];      // month indexes
-  const MIDWEST = new Set(["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"]);   // U.S. Census Bureau
+  const MAP_W = 975, MAP_H = 610;
+  const OCT_JAN = [10, 11, 12, 1];          // calendar months, as in Charts B to D
+  const MIN_N = 40;                          // fewer Oct–Jan (or Feb–Sep) incidents than this: too few to compare
   const STATE_NAMES = {
     AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
     DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
@@ -24,583 +18,336 @@ window.charts = window.charts || {};
     VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"
   };
   const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name, code]));
-  const PRESETS = [
-    { key: "all", label: "All incidents", types: [], weather: [], months: [] },
-    { key: "crop", label: "Summer crop spraying", types: [CROP], weather: [], months: SUMMER },
-    { key: "imc", label: "IMC, Oct–Jan", types: [], weather: [1], months: OCT_JAN }
-  ];
+
+  // The two lenses match the two earlier findings: Chart B (fatal share) and Chart C (IMC share).
+  const LENS = {
+    fatal: { label: "Fatal share", head: "Share that were fatal", adj: "fatal", color: C.brick, light: "#E3A493", rest: C.slate,
+      partName: "Fatal", restName: "Not fatal", more: "more often fatal", less: "less often fatal" },
+    imc: { label: "IMC (low visibility) share", head: "Share in IMC (low visibility)", adj: "IMC", color: C.storm, light: "#C0AED5", rest: C.sky,
+      partName: "IMC", restName: "VMC or unknown", more: "more often in IMC", less: "less often in IMC" }
+  };
+  // difference in percentage points, Oct–Jan minus Feb–Sep
+  const BREAKS = [-5, -1, 1, 5];
+  const binOf = g => g < -5 ? 0 : g < -1 ? 1 : g <= 1 ? 2 : g < 5 ? 3 : 4;
+  const binColors = L => ["#5F7285", "#AEBBC8", "#E4E6E9", L.light, L.color];
+  const BIN_NAMES = ["Lower in Oct–Jan by 5+ pts", "Lower by 1–5 pts", "About the same (within 1 pt)", "Higher by 1–5 pts", "Higher in Oct–Jan by 5+ pts"];
+  const isOctJan = e => OCT_JAN.includes(e.month);
+  const typeKey = e => UNCLASSIFIED.includes(e.purpose) ? "other" : e.purpose;
+  const typeName = k => k === "other" ? UNCLASSIFIED_LABEL : k === "Aerial application" ? "Crop spraying" : typeLabel(k);
+
+  function stats(rows) {
+    const s = { n: rows.length, S: { n: 0, fatal: 0, imc: 0 }, W: { n: 0, fatal: 0, imc: 0 } };
+    rows.forEach(e => { const p = isOctJan(e) ? s.W : s.S; p.n++; if (e.fatal) p.fatal++; if (e.weather === "IMC") p.imc++; });
+    return s;
+  }
+  const shareOf = (s, lens, per) => s[per].n ? s[per][lens] / s[per].n * 100 : NaN;
+  const gapOf = (s, lens) => shareOf(s, lens, "W") - shareOf(s, lens, "S");
+  const enough = s => s.W.n >= MIN_N && s.S.n >= MIN_N;
+  // rough 95% range for a difference of two shares: used only to warn that a gap could be chance
+  function couldBeChance(s, lens) {
+    const a = s.W[lens] / s.W.n, b = s.S[lens] / s.S.n;
+    return Math.abs(a - b) < 1.96 * Math.sqrt(a * (1 - a) / s.W.n + b * (1 - b) / s.S.n);
+  }
 
   window.charts.e = function (incidents, el) {
-    const n = fmt;
-    const pct = (part, whole) => whole ? (part / whole * 100).toFixed(1) + "%" : "–";
+    const n = fmt, p1 = v => v.toFixed(1) + "%";
+    const pts = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " pts";
     const parseDate = d3.timeParse("%Y-%m-%d"), dateFmt = d3.timeFormat("%b %-d, %Y");
 
-    // ---------- prepare incidents ----------
+    // ---------- prepare ----------
     const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
-    const typeIdx = new Map(TYPES.map((t, i) => [t[0], i]));
-    const wIdx = new Map(WEATHER.map((w, i) => [w[0], i]));
-    const pts = incidents.map(e => ({
-      e,
-      xy: e.lat === null || e.lon === null ? null : proj([e.lon, e.lat]),
-      type: typeIdx.has(e.purpose) ? typeIdx.get(e.purpose) : OTHER,
-      weather: wIdx.has(e.weather) ? wIdx.get(e.weather) : 2,
-      month: e.month - 1, year: e.year, state: e.state, fatal: e.fatal
+    const byState = d3.group(incidents, e => e.state);
+    const ST = new Map(Object.keys(STATE_NAMES).map(code => {
+      const rows = byState.get(code) || [];
+      return [code, { code, name: STATE_NAMES[code], rows, s: stats(rows) }];
     }));
-    const typeTotal = d3.rollup(pts, v => v.length, p => p.type);
-    // list types family by family (largest family first, largest type first), "Not classified" last
-    const familyTotal = g => d3.sum(g.ids, t => typeTotal.get(t));
-    const families = FAMILIES.map(([label, ids]) => ({ label, ids: ids.slice().sort((a, b) => typeTotal.get(b) - typeTotal.get(a)) }))
-      .sort((a, b) => familyTotal(b) - familyTotal(a))
-      .concat([{ label: "", ids: [OTHER] }]);
-    const typeGroups = families.map(g => g.ids);
-    const typeOrder = typeGroups.flat();
-    pts.sort((a, b) => typeTotal.get(b.type) - typeTotal.get(a.type));     // draw big groups first
-    const YEARS = d3.range(d3.min(pts, p => p.year), d3.max(pts, p => p.year) + 1);
-    const allFatal = pts.filter(p => p.fatal).length;
-    const noCoord = pts.filter(p => p.e.lat === null || p.e.lon === null).length;
-    const offMap = pts.filter(p => p.e.lat !== null && p.e.lon !== null && !p.xy);
-    const offPR = offMap.filter(p => p.state === "PR").length;
-    const noState = pts.filter(p => !p.state).length;
+    const US = { code: null, name: "United States", rows: incidents, s: stats(incidents) };
+    const dotsOf = new Map();
+    incidents.forEach(e => {
+      if (e.lat === null || e.lon === null || !ST.has(e.state)) return;
+      const xy = proj([e.lon, e.lat]);
+      if (!xy) return;
+      if (!dotsOf.has(e.state)) dotsOf.set(e.state, []);
+      dotsOf.get(e.state).push({ e, xy });
+    });
+    const comparable = [...ST.values()].filter(t => enough(t.s));
+    const tally = lens => { const c = [0, 0, 0, 0, 0]; comparable.forEach(t => c[binOf(gapOf(t.s, lens))]++); return c; };
+    const TALLY = { fatal: tally("fatal"), imc: tally("imc") };
+    // bar scales for the state card: the same for every state, so states can be compared
+    const cardMax = lens => d3.scaleLinear().domain([0, d3.max(comparable, t => Math.max(shareOf(t.s, lens, "S"), shareOf(t.s, lens, "W")))]).nice(4).domain()[1];
+    const MAX = { fatal: cardMax("fatal"), imc: cardMax("imc") };
+    const noState = incidents.filter(e => !ST.has(e.state)).length;
+    console.log("Chart E tally (lower 5+, lower 1–5, same, higher 1–5, higher 5+), " + comparable.length + " states:", JSON.stringify(TALLY));
+
+    // ---------- examples: each one answers a question the text asks ----------
+    const EXAMPLES = [
+      { key: "MI", label: "Michigan", state: "MI", text: t => {
+        const s = t.s;
+        return `<b>Michigan</b> shows the national pattern strongly. IMC rose from ${p1(shareOf(s, "imc", "S"))} of incidents in Feb–Sep to <b>${p1(shareOf(s, "imc", "W"))}</b> in Oct–Jan, and the fatal share from ${p1(shareOf(s, "fatal", "S"))} to <b>${p1(shareOf(s, "fatal", "W"))}</b>.`; } },
+      { key: "AZ", label: "Arizona", state: "AZ", text: t => {
+        const s = t.s;
+        return `<b>Arizona</b> breaks the pattern. IMC stays rare even in Oct–Jan (${p1(shareOf(s, "imc", "S"))} in Feb–Sep, ${p1(shareOf(s, "imc", "W"))} in Oct–Jan), and Oct–Jan incidents were not more often fatal (${p1(shareOf(s, "fatal", "W"))} vs ${p1(shareOf(s, "fatal", "S"))} in Feb–Sep).`; } },
+      { key: "IA", label: "Iowa: summer crop spraying", state: "IA", text: t => {
+        const summer = t.rows.filter(e => [6, 7, 8].includes(e.month));
+        const cs = summer.filter(e => e.purpose === "Aerial application").length;
+        const crop = incidents.filter(e => e.purpose === "Aerial application"), cropF = crop.filter(e => e.fatal).length / crop.length * 100;
+        return `<b>Iowa</b>'s busiest months are in summer, and <b>${p1(cs / summer.length * 100)}</b> of its June–August incidents were crop spraying (aerial application), which is less often fatal than average (${p1(cropF)} vs ${p1((US.s.S.fatal + US.s.W.fatal) / US.s.n * 100)} nationally). Yet Oct–Jan incidents were still more often fatal: <b>${p1(shareOf(t.s, "fatal", "W"))}</b> vs ${p1(shareOf(t.s, "fatal", "S"))}. The busiest season is not the deadliest.`; } }
+    ];
 
     // ---------- state of the controls ----------
-    const sel = { types: new Set(), weather: new Set(), fatalOnly: false, months: new Set(), years: null, state: null };
-    const pass = (p, skip) =>
-      (skip === "type" || !sel.types.size || sel.types.has(p.type)) &&
-      (skip === "weather" || !sel.weather.size || sel.weather.has(p.weather)) &&
-      (skip === "outcome" || !sel.fatalOnly || p.fatal) &&
-      (skip === "month" || !sel.months.size || sel.months.has(p.month)) &&
-      (skip === "year" || !sel.years || (p.year >= sel.years[0] && p.year <= sel.years[1])) &&
-      (skip === "state" || !sel.state || p.state === sel.state);
+    const sel = { lens: "fatal", state: null };
+    const target = () => sel.state ? ST.get(sel.state) : US;
+    const activeExample = () => EXAMPLES.find(x => x.state === sel.state);
 
     // ---------- layout ----------
-
     el.innerHTML = `
-      <style>.e-dd summary::-webkit-details-marker{display:none}</style>
-      <div class="fig-title">Where and when do aviation incidents happen, and how often are they fatal?</div>
-      <div class="fig-sub">United States, ${YEARS[0]}–${YEARS[YEARS.length - 1]}. Filter the incidents yourself, or try an example. Hover a dot or a state for details; click a state to zoom in.</div>
-      <div style="background:${C.panel};padding:10px 12px">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><span class="e-all" style="display:contents"></span><span style="font-weight:600;margin:0 4px 0 18px">Examples</span><span class="e-presets" style="display:contents"></span></div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;border-top:1px solid ${C.line};margin-top:10px;padding-top:10px">
-          <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:600">Flight type</span><span class="e-types"></span></div>
-          <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:600">Weather</span><span class="e-weather"></span></div>
-          <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:600">Outcome</span><span class="e-outcome"></span></div>
-        </div>
+      <div class="fig-title">Does the national pattern hold in each state?</div>
+      <div class="fig-sub">Difference between Oct–Jan and Feb–Sep, by state, 2008–2025. Click a state, or choose one, to compare it with the U.S.</div>
+      <div class="e-def"><b>IMC</b> (instrument meteorological conditions): weather too poor to fly by sight, so pilots must rely on instruments. <b>VMC</b>: good enough to fly by sight.</div>
+      <div class="e-bar">
+        <div class="e-ctl"><span class="e-lab">Compare</span><span class="e-lens"></span></div>
+        <div class="e-ctl"><span class="e-lab">State</span><select class="e-pick select" aria-label="Choose a state"></select></div>
+        <div class="e-ctl"><span class="e-lab">Try</span><span class="e-ex"></span></div>
       </div>
-      <div class="e-caption" aria-live="polite" style="min-height:22px;line-height:22px;margin:12px 0 6px"></div>
-      <div class="e-main" style="display:flex;gap:20px">
-        <div style="flex:1 1 0;min-width:0">
-          <div class="e-mw" style="position:relative">
-            <canvas class="e-cv" style="display:block;width:100%"></canvas>
-            <button class="e-back btn" type="button" style="display:none;position:absolute;left:0;top:0">← Back to US</button>
-            <div class="e-peek" aria-live="polite" style="display:none;position:absolute;right:0;top:0;pointer-incidents:none;background:#fff;border:1px solid ${C.ink};padding:3px 8px;font-size:14px"></div>
-            <div class="e-msg" style="position:absolute;left:0;top:0;color:${C.gray}">Loading map…</div>
-            <div class="e-tip tip" role="status" style="display:none"></div>
+      <div class="e-caption" aria-live="polite"></div>
+      <div class="e-main">
+        <div class="e-mapcol">
+          <div class="e-mw">
+            <svg class="e-map" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="Map of U.S. states colored by the Oct–Jan minus Feb–Sep difference">
+              <defs><pattern id="e-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#C3C7CD" stroke-width="2.4"/></pattern></defs>
+              <g class="e-zoom"><g class="e-states"></g><path class="e-borders" fill="none"/><path class="e-focus" fill="none"/><g class="e-dots"></g><circle class="e-ring" r="0" fill="none"/></g>
+            </svg>
+            <button class="e-back btn small" type="button">← Back to U.S.</button>
+            <div class="e-msg">Loading map…</div>
+            <div class="e-tip tip" role="status"></div>
           </div>
-          <div class="e-legend" style="position:relative;font-size:14px;line-height:21px;padding-top:5px;margin-top:10px"></div>
+          <div class="e-legend"></div>
         </div>
-        <div class="e-side" style="flex:0 0 250px;min-width:0">
-          <div class="e-summary" style="padding-top:2px"></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 4px"><span style="font-weight:600">States with most incidents</span></div>
-          <div class="e-states"></div>
+        <div class="e-side">
+          <div class="e-card" aria-live="polite"></div>
         </div>
       </div>
-      <div class="e-time" style="display:flex;gap:24px;margin-top:22px">
-        <div style="flex:2 1 0;min-width:0">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Incidents by month</b><button class="e-mclear" type="button">All months</button></div>
-          <div class="e-mread" aria-live="polite" style="height:22px;line-height:22px;margin:3px 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-          <svg class="e-ms" style="display:block;width:100%;overflow:visible;user-select:none;-webkit-user-select:none"></svg>
-        </div>
-        <div style="flex:3 1 0;min-width:0">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b class="fig-head">Incidents by year</b><button class="e-yclear" type="button">All years</button></div>
-          <div class="e-yread" aria-live="polite" style="height:22px;line-height:22px;margin:3px 0 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-          <svg class="e-ys" style="display:block;width:100%;overflow:visible;user-select:none;-webkit-user-select:none;touch-action:none"></svg>
-        </div>
-      </div>
-      <div class="fig-note">These are counts of incidents, not rates: the data has no flight hours or spraying volumes. In the time charts, brick = fatal and slate = not fatal; they follow your other filters.
-        Not drawn on the map: ${n(noCoord)} incidents without coordinates, ${n(offPR)} in Puerto Rico and ${n(offMap.length - offPR)} in other territories or offshore. ${n(noState)} incidents list no state and are left out of state totals. A few recorded coordinates do not match the listed state; state totals use the listed state. Midwest = the 12 states in the U.S. Census Bureau definition.<br>Source: NTSB CAROL.</div>`;
+      <div class="fig-note">Differences are in percentage points: Oct–Jan share minus Feb–Sep share. These are shares of investigated incidents, not rates: the data has no flight counts.
+        Hatched states had fewer than ${MIN_N} incidents in Oct–Jan or in Feb–Sep; their shares swing widely, and even in larger states a gap of a few points can be chance.
+        State totals use the recorded state; ${n(noState)} incidents in territories, offshore or with no state are left out. Dots show incidents with coordinates, so a few may fall outside the outline.<br>Source: NTSB CAROL. Map: us-atlas.</div>`;
 
     const $ = s => el.querySelector(s);
-    const cv = $(".e-cv"), mw = $(".e-mw"), tip = $(".e-tip"), back = $(".e-back"), ys = $(".e-ys"), ms = $(".e-ms");
+    const svg = d3.select($(".e-map")), zoomG = svg.select(".e-zoom"), tip = $(".e-tip"), mw = $(".e-mw");
 
-    // ---------- buttons ----------
-    function button(parent, html, onClick) {
+    // ---------- controls ----------
+    function button(parent, html, cls, onClick) {
       const b = document.createElement("button");
-      b.type = "button"; b.innerHTML = html;
+      b.type = "button"; b.className = cls; b.innerHTML = html;
       b.addEventListener("click", onClick);
       parent.appendChild(b);
       return b;
     }
-    const swatch = color => `<span style="display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:${color}"></span>`;
-    const toggle = (set, i) => { set.has(i) ? set.delete(i) : set.add(i); };
-
-    const presetBtns = PRESETS.map(p => button($(p.key === "all" ? ".e-all" : ".e-presets"), p.label, () => applyPreset(p)));
-    presetBtns.forEach(b => { b.className = "btn"; });
-    [".e-mclear", ".e-yclear"].forEach(k => { $(k).className += " btn small"; });
-
-    const menus = [];
-    function dropdown(host, width) {
-      const box = document.createElement("details");
-      box.className = "e-dd";
-      box.style.position = "relative";
-      box.innerHTML = `<summary class="select" style="width:${width}px"><span class="head" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span>▾</span></summary>
-        <div style="position:absolute;left:0;top:calc(100% + 2px);z-index:5;background:#fff;border:1px solid ${C.ink};padding:4px 0;width:max-content;min-width:100%"></div>`;
-      host.appendChild(box);
-      menus.push(box);
-      return { box, head: box.querySelector(".head"), list: box.querySelector("div") };
-    }
-    // one line in a drop-down: check box (several allowed) or radio button (one only)
-    function option(menu, kind, color, label, onChange) {
-      const row = document.createElement("label");
-      row.style.cssText = "display:flex;align-items:center;gap:7px;padding:3px 10px;font-size:14px;cursor:pointer;white-space:nowrap";
-      row.innerHTML = `<input type="${kind}" name="e-outcome-choice" style="--c:${color || C.ink}">${color ? swatch(color) : ""}<span style="flex:1">${label}</span><span class="cn" style="color:${C.gray};margin-left:14px"></span>`;
-      const input = row.querySelector("input");
-      if (kind === "checkbox") input.removeAttribute("name");
-      input.addEventListener("change", onChange);
-      menu.list.appendChild(row);
-      return { row, input, count: row.querySelector(".cn") };
-    }
-    const typeDd = dropdown($(".e-types"), 230);
-    const allTypes = option(typeDd, "checkbox", null, "All types", () => { sel.types.clear(); update(); });
-    const typeRows = typeOrder.map(i => ({ i, ...option(typeDd, "checkbox", TYPES[i][2], TYPES[i][1], () => { toggle(sel.types, i); update(); }) }));
-    typeRows.forEach(t => { if (typeGroups.some(g => g[0] === t.i)) t.row.style.borderTop = `1px solid ${C.line}`; });
-    const weatherDd = dropdown($(".e-weather"), 215);
-    const allWeather = option(weatherDd, "checkbox", null, "All weather", () => { sel.weather.clear(); update(); });
-    const weatherRows = WEATHER.map((w, i) => ({ i, ...option(weatherDd, "checkbox", w[2], w[1], () => { toggle(sel.weather, i); update(); }) }));
-    const outcomeDd = dropdown($(".e-outcome"), 130);
-    const outcomeRows = ["All outcomes", "Fatal only"].map((label, i) => option(outcomeDd, "radio", null, label, () => { sel.fatalOnly = i === 1; outcomeDd.box.open = false; update(); }));
-    outcomeRows[1].input.style.setProperty("--c", C.brick);   // fatal keeps its own color
-    document.addEventListener("pointerdown", ev => menus.forEach(m => { if (!m.contains(ev.target)) m.open = false; }));
-
-    $(".e-yclear").addEventListener("click", () => { sel.years = null; update(); });
-    $(".e-mclear").addEventListener("click", () => { sel.months.clear(); update(); });
-    back.addEventListener("click", () => zoomTo(null));
-    document.addEventListener("keydown", ev => {
-      if (ev.key !== "Escape") return;
-      const open = menus.filter(m => m.open);
-      if (open.length) open.forEach(m => { m.open = false; });
-      else if (sel.state) zoomTo(null);
+    const lensBtns = Object.entries(LENS).map(([k, L]) => {
+      const b = button($(".e-lens"), `<span class="e-sw" style="background:${L.color}"></span>${L.label}`, "btn e-seg", () => { sel.lens = k; update(); });
+      b.dataset.k = k; return b;
     });
-
-    function applyPreset(p) {
-      sel.types = new Set(p.types); sel.weather = new Set(p.weather); sel.months = new Set(p.months);
-      sel.fatalOnly = false; sel.years = null;
-      sel.state ? zoomTo(null) : update();
-    }
-    const sameSet = (set, list) => set.size === list.length && list.every(v => set.has(v));
-    const activePreset = () => PRESETS.find(p => sameSet(sel.types, p.types) && sameSet(sel.weather, p.weather) && sameSet(sel.months, p.months) && !sel.fatalOnly && !sel.years && !sel.state);
-
-    // ---------- numbers ----------
-    let D = null;
-    function compute() {
-      const d = { type: new Array(TYPES.length).fill(0), weather: [0, 0, 0], fatal: 0, mN: new Array(12).fill(0), mF: new Array(12).fill(0), yN: new Map(), yF: new Map(), states: new Map(), n: 0, f: 0, deaths: 0, dots: [] };
-      for (const p of pts) {
-        if (pass(p, "type")) d.type[p.type]++;
-        if (pass(p, "weather")) d.weather[p.weather]++;
-        if (p.fatal && pass(p, "outcome")) d.fatal++;
-        if (pass(p, "month")) { d.mN[p.month]++; if (p.fatal) d.mF[p.month]++; }
-        if (pass(p, "year")) { d.yN.set(p.year, (d.yN.get(p.year) || 0) + 1); if (p.fatal) d.yF.set(p.year, (d.yF.get(p.year) || 0) + 1); }
-        if (!pass(p, "state")) continue;
-        if (STATE_NAMES[p.state]) {
-          let s = d.states.get(p.state);
-          if (!s) d.states.set(p.state, s = { code: p.state, n: 0, f: 0 });
-          s.n++; if (p.fatal) s.f++;
-        }
-        if (p.xy) d.dots.push(p);
-        if (!sel.state || p.state === sel.state) { d.n++; if (p.fatal) d.f++; d.deaths += p.e.deaths; }
-      }
-      return d;
-    }
-
-    // ---------- text: selection, caption, summary ----------
-    function monthText() {
-      const m = [...sel.months].sort((a, b) => a - b);
-      const starts = m.filter(v => !sel.months.has((v + 11) % 12));
-      if (m.length > 2 && starts.length === 1) return `${MONTHS[starts[0]]}–${MONTHS[(starts[0] + m.length - 1) % 12]}`;
-      return m.length > 3 ? `${m.length} months` : m.map(v => MONTHS[v]).join(", ");
-    }
-    function describe() {
-      const parts = [];
-      if (!sel.types.size) parts.push("All flight types");
-      else parts.push(sel.types.size > 2 ? `${sel.types.size} flight types` : [...sel.types].map(i => TYPES[i][1]).join(" + "));
-      if (sel.months.size) parts.push(monthText());
-      if (sel.weather.size) parts.push([...sel.weather].map(i => WEATHER[i][1]).join(" + "));
-      if (sel.fatalOnly) parts.push("Fatal only");
-      if (sel.years) parts.push(sel.years[0] === sel.years[1] ? `${sel.years[0]}` : `${sel.years[0]}–${sel.years[1]}`);
-      return parts.join(" · ");
-    }
-    function caption() {
-      const p = activePreset();
-      if (!p) return "";
-      if (p.key === "crop") {
-        const crop = pts.filter(q => q.type === CROP);
-        const inS = crop.filter(q => SUMMER.includes(q.month)), out = crop.filter(q => !SUMMER.includes(q.month));
-        const mid = list => list.filter(q => MIDWEST.has(q.state)).length;
-        return `In June–August, <b>${pct(mid(inS), inS.length)}</b> of crop-spraying incidents were in the Midwest (outlined), compared with ${pct(mid(out), out.length)} in the other months.`;
-      }
-      if (p.key === "imc") {
-        const rest = pts.filter(q => q.weather === 1 && !OCT_JAN.includes(q.month));
-        return `<b>${pct(D.f, D.n)}</b> of IMC incidents in October–January were fatal, and ${pct(rest.filter(q => q.fatal).length, rest.length)} in February–September. IMC incidents are often fatal in both periods.`;
-      }
-      return `Personal flying is ${pct(typeTotal.get(PERSONAL), pts.length)} of all incidents, so its dots are drawn lighter and underneath the others.`;
-    }
-    function summaryHtml() {
-      const share = D.n ? D.f / D.n * 100 : 0, base = allFatal / pts.length * 100;
-      const row = (label, v, color) => `<div style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px"><span style="width:70px">${label}</span><span style="flex:1;background:${C.panel};height:9px"><span style="display:block;height:9px;width:${v}%;background:${color}"></span></span><span style="width:46px;text-align:right">${v.toFixed(1)}%</span></div>`;
-      let block;
-      if (!D.n) block = `<div>No incidents match. Remove a filter.</div>`;
-      else if (sel.fatalOnly) block = `<div style="color:${C.gray}">Fatal share is hidden while “Fatal only” is on.</div>`;
-      else block = `<div style="font-weight:600;line-height:20px">Share of incidents that were fatal</div>` + row("Selection", share, C.brick) + row("All incidents", base, C.ink) +
-        `<div style="color:${C.gray};line-height:18px">${D.n < 100 ? "Small group: read with care." : ""}</div>`;
-      return `<div style="font-size:15px;font-weight:600;line-height:20px">${sel.state ? STATE_NAMES[sel.state] : "All locations"}</div>
-        <div title="${describe()}" style="font-size:14px;color:${C.gray};line-height:18px;height:36px;overflow:hidden">${describe()}</div>
-        <div style="font-size:28px;font-weight:700;line-height:34px">${n(D.n)} <span style="font-size:15px;font-weight:400">incidents</span></div>
-        <div style="font-size:14px;line-height:20px"><b style="color:${C.brick}">${n(D.f)}</b> fatal incidents, ${n(D.deaths)} deaths</div>
-        <div style="font-size:14px;height:80px;margin-top:8px">${block}</div>`;
-    }
-
-    // ---------- top states ----------
-    function renderStates() {
-      const box = $(".e-states");
-      const ranked = [...D.states.values()].sort((a, b) => b.n - a.n || d3.ascending(a.code, b.code));
-      const rows = ranked.slice(0, 8);
-      if (sel.state && !rows.some(s => s.code === sel.state)) rows.push(D.states.get(sel.state) || { code: sel.state, n: 0, f: 0 });
-      const max = ranked.length ? ranked[0].n : 1;
-      box.innerHTML = "";
-      rows.forEach(s => {
-        const on = s.code === sel.state;
-        const b = button(box, `<span style="width:100px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${STATE_NAMES[s.code]}</span>
-          <span style="flex:1;display:flex;height:10px"><span style="width:${s.f / max * 100}%;background:${C.brick}"></span><span style="width:${(s.n - s.f) / max * 100}%;background:${C.slate}"></span></span>
-          <span style="width:42px;text-align:right">${n(s.n)}</span>`, () => zoomTo(on ? null : s.code));
-        b.style.cssText = `display:flex;align-items:center;gap:6px;width:100%;border:1px solid ${on ? C.ink : "transparent"};background:#fff;color:${C.ink};font-size:14px;font-weight:${on ? 600 : 400};padding:2px 3px;cursor:pointer`;
-        b.title = `${STATE_NAMES[s.code]}: ${n(s.n)} incidents, ${n(s.f)} fatal (${pct(s.f, s.n)}). Click to zoom.`;
-      });
-      if (!rows.length) box.innerHTML = `<div style="font-size:13px;color:${C.gray}">No states to list.</div>`;
-    }
-
-    // ---------- time charts ----------
-    const BH = 70;
-    const time = {};
-    function buildTime(svg, key, labels, values) {
-      const w = svg.clientWidth || 400, cw = w / values.length;
-      svg.setAttribute("viewBox", `0 0 ${w} ${BH + 34}`);
-      svg.setAttribute("height", BH + 34);
-      svg.innerHTML = `<g class="bars"></g><line x1="0" x2="${w}" y1="${BH + 14}" y2="${BH + 14}" stroke="${C.gray}"/>` +
-        values.map((v, i) => `<rect class="tag" x="${i * cw + 2}" y="${BH + 33}" width="${cw - 4}" height="2" fill="transparent"/><text class="lab" x="${i * cw + cw / 2}" y="${BH + 29}" font-size="13" text-anchor="middle" fill="${C.gray}">${labels[i]}</text>`).join("") +
-        values.map((v, i) => `<rect class="hit" x="${i * cw}" y="0" width="${cw}" height="${BH + 34}" fill="transparent" tabindex="0" role="button" aria-label="${key === "year" ? v : MONTH_FULL[v]}" style="cursor:pointer;outline:none"/>`).join("");
-      time[key] = { svg, cw, values };
-      svg.querySelectorAll(".hit").forEach((r, i) => wireTime(r, key, values[i]));
-    }
-    const hovered = { month: null, year: null };
-    // hovering shows one bar; otherwise the line keeps showing what has been clicked
-    function readout(key) {
-      const box = $(key === "year" ? ".e-yread" : ".e-mread"), h = hovered[key];
-      const count = v => key === "year" ? D.yN.get(v) || 0 : D.mN[v];
-      const fatal = v => key === "year" ? D.yF.get(v) || 0 : D.mF[v];
-      let name, list;
-      if (h !== null) { name = key === "year" ? h : MONTH_FULL[h]; list = [h]; }
-      else if (key === "month" && sel.months.size) { name = monthText(); list = [...sel.months]; }
-      else if (key === "year" && sel.years) { list = d3.range(sel.years[0], sel.years[1] + 1); name = list.length > 1 ? `${sel.years[0]}–${sel.years[1]}` : sel.years[0]; }
-      else {
-        box.style.color = C.gray;
-        box.textContent = key === "year" ? "Hover to preview; click or drag to filter" : "Hover to preview; click to add or remove";
-        return;
-      }
-      const total = d3.sum(list, count), f = d3.sum(list, fatal);
-      box.style.color = C.ink;
-      box.innerHTML = `<b>${name}</b>: ${n(total)} incidents${sel.fatalOnly ? " (fatal only)" : `, ${n(f)} fatal (${pct(f, total)})`}`;
-    }
-    const point = (key, v) => { hovered[key] = v; readout(key); };
-
-    // resting the mouse on a month or year bar previews it on the map only; a click is what filters
-    let peek = null, peekTimer = null;
-    function startPeek(key, v) {
-      clearTimeout(peekTimer);
-      // wait before the first preview so passing over does not flash; then follow the mouse at once
-      peekTimer = setTimeout(() => { peek = { key, v }; drawMap(); }, peek ? 0 : 200);
-    }
-    function endPeek() {
-      clearTimeout(peekTimer);
-      peekTimer = setTimeout(() => { if (peek) { peek = null; drawMap(); } }, 80);
-    }
-    // incidents for the preview: every other filter stays, the month or year filter is replaced
-    function peekDots() {
-      const state = sel.state;
-      sel.state = null;      // like D.dots, keep other states so they can be drawn faintly
-      const list = pts.filter(p => p.xy && p[peek.key] === peek.v && pass(p, peek.key));
-      sel.state = state;
-      return list;
-    }
-    function peekText() {
-      const month = peek.key === "month";
-      const on = month ? sel.months.has(peek.v) : !!sel.years && sel.years[0] === peek.v && sel.years[1] === peek.v;
-      const action = month ? (on ? "click to remove it" : sel.months.size ? "click to add it" : "click to filter") : (on ? "click to clear" : "click to filter");
-      return `Previewing <b>${month ? MONTH_FULL[peek.v] : peek.v}</b> only · ${action}`;
-    }
-    let dragFrom = null, dragMoved = false, before = null;
-    window.addEventListener("pointerup", () => {
-      if (dragFrom === null) return;
-      // a plain click on the only selected year turns the year filter off
-      if (!dragMoved && before && before[0] === dragFrom && before[1] === dragFrom) { sel.years = null; update(); }
-      dragFrom = null;
-    });
-    function wireTime(r, key, v) {
-      r.addEventListener("pointerenter", ev => {
-        if (key === "year" && dragFrom !== null) { dragMoved = true; sel.years = [Math.min(dragFrom, v), Math.max(dragFrom, v)]; update(); }
-        else if (ev.pointerType === "mouse") startPeek(key, v);
-        point(key, v);
-      });
-      r.addEventListener("pointerleave", () => { endPeek(); point(key, null); });
-      r.addEventListener("focus", () => point(key, v));
-      r.addEventListener("blur", () => point(key, null));
-      if (key === "month") {
-        r.addEventListener("click", () => { toggle(sel.months, v); update(); });
-      } else {
-        r.addEventListener("pointerdown", ev => {
-          ev.preventDefault();
-          if (r.hasPointerCapture(ev.pointerId)) r.releasePointerCapture(ev.pointerId);
-          before = sel.years; dragFrom = v; dragMoved = false; sel.years = [v, v]; update();
-        });
-      }
-      r.addEventListener("keydown", ev => {
-        if (ev.key !== "Enter" && ev.key !== " ") return;
-        ev.preventDefault();
-        if (key === "month") toggle(sel.months, v);
-        else if (ev.shiftKey && sel.years) sel.years = [Math.min(sel.years[0], v), Math.max(sel.years[1], v)];
-        else sel.years = sel.years && sel.years[0] === v && sel.years[1] === v ? null : [v, v];
-        update();
-      });
-    }
-    function drawTime(key, counts, fatals, isOn, anyOn) {
-      const T = time[key], max = d3.max(counts) || 1, y = v => BH + 14 - v / max * BH;
-      T.svg.querySelector(".bars").innerHTML = counts.map((c, i) => {
-        const x = i * T.cw + 2, bw = Math.max(1, T.cw - 4);
-        const label = c && c === d3.max(counts) ? `<text x="${x + bw / 2}" y="${y(c) - 3}" font-size="13" text-anchor="middle" fill="${C.gray}">${n(c)}</text>` : "";
-        return `<g opacity="${isOn(T.values[i]) ? 1 : 0.3}"><rect x="${x}" y="${y(c)}" width="${bw}" height="${y(fatals[i]) - y(c)}" fill="${C.slate}"/><rect x="${x}" y="${y(fatals[i])}" width="${bw}" height="${BH + 14 - y(fatals[i])}" fill="${C.brick}"/>${label}</g>`;
-      }).join("");
-      const picked = T.values.map(v => anyOn && isOn(v));
-      T.svg.querySelectorAll(".tag").forEach((t, i) => t.setAttribute("fill", picked[i] ? C.ink : "transparent"));
-      T.svg.querySelectorAll(".lab").forEach((t, i) => { t.setAttribute("fill", picked[i] ? C.ink : C.gray); t.setAttribute("font-weight", picked[i] ? 700 : 400); });
-    }
+    const exBtns = EXAMPLES.map(x => button($(".e-ex"), x.label, "btn small", () => go(x.state)));
+    const pick = $(".e-pick");
+    pick.innerHTML = `<option value="">United States (all)</option>` + [...ST.values()].sort((a, b) => d3.ascending(a.name, b.name))
+      .map(t => `<option value="${t.code}">${t.name}${enough(t.s) ? "" : " (few incidents)"}</option>`).join("");
+    pick.addEventListener("change", () => go(pick.value || null));
+    $(".e-back").addEventListener("click", () => go(null));
+    el.addEventListener("keydown", ev => { if (ev.key === "Escape" && sel.state) go(null); });
 
     // ---------- map ----------
-    let base = null, W = 740, H = 463, S = 1;
-    let view = { cx: MAP_W / 2, cy: MAP_H / 2, k: 1 };
-    let hover = null, pinned = null, anim = null, quad = null;
-    const ctx = cv.getContext("2d");
-    const hitCtx = document.createElement("canvas").getContext("2d");
-    const layer = document.createElement("canvas");      // cached map + dots, so hovering stays fast
-    const sx = x => (x - view.cx) * S * view.k + W / 2;
-    const sy = y => (y - view.cy) * S * view.k + H / 2;
-
+    let base = null, view = { cx: MAP_W / 2, cy: MAP_H / 2, k: 1 }, quad = null, hoverDot = null;
+    const tf = v => `translate(${MAP_W / 2},${MAP_H / 2}) scale(${v.k}) translate(${-v.cx},${-v.cy})`;
     function viewOf(code) {
       const shape = code && base && base.byCode.get(code);
       if (!shape) return { cx: MAP_W / 2, cy: MAP_H / 2, k: 1 };
       const [[x0, y0], [x1, y1]] = d3.geoPath().bounds(shape.feature);
-      return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(14, 0.85 / Math.max((x1 - x0) / MAP_W, (y1 - y0) / MAP_H)) };
+      return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(12, 0.82 / Math.max((x1 - x0) / MAP_W, (y1 - y0) / MAP_H)) };
     }
-    function zoomTo(code) {
-      sel.state = code; hover = null; pinned = null;
-      const move = d3.interpolate(view, viewOf(code));
-      if (anim) anim.stop();
-      anim = d3.timer(elapsed => {
-        const t = Math.min(1, elapsed / 450);
-        view = Object.assign({}, move(d3.easeCubicInOut(t)));
-        drawMap();
-        if (t === 1) anim.stop();
-      });
+    function go(code) {
+      sel.state = code; hoverDot = null; hideTip();
+      const to = viewOf(code), from = view, move = d3.interpolate(from, to);
+      zoomG.select(".e-dots").selectAll("*").remove();
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      zoomG.interrupt().transition().duration(calm ? 0 : 650).ease(d3.easeCubicInOut)
+        .attrTween("transform", () => t => { view = move(t); return tf(view); })
+        .on("end", () => { view = to; drawDots(); });
       update();
     }
-    function drawDot(p, r, color, alpha) {
-      const x = sx(p.xy[0]), y = sy(p.xy[1]);
-      if (x < -8 || y < -8 || x > W + 8 || y > H + 8) return;
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, p.fatal ? r * 1.15 : r, 0, 2 * Math.PI);
-      if (p.fatal) { ctx.fillStyle = color; ctx.fill(); }
-      else { ctx.strokeStyle = color; ctx.lineWidth = r < 2.5 ? 0.9 : 1.2; ctx.stroke(); }
+    function drawStates() {
+      if (!base) return;
+      const L = LENS[sel.lens], cols = binColors(L);
+      zoomG.select(".e-states").selectAll("path").data(base.shapes, d => d.code)
+        .join(enter => enter.append("path").attr("d", d => d.d).attr("data-code", d => d.code).style("cursor", "pointer")
+          .on("click", (ev, d) => { if (d.code !== sel.state) go(d.code); }))
+        .attr("fill", d => { const t = ST.get(d.code); if (d.code === sel.state) return "#fff"; return enough(t.s) ? cols[binOf(gapOf(t.s, sel.lens))] : "url(#e-hatch)"; })
+        .attr("opacity", d => !sel.state || d.code === sel.state ? 1 : 0.28);
+      zoomG.select(".e-borders").attr("d", base.borders).attr("stroke", "#fff").attr("stroke-width", 1).attr("vector-effect", "non-scaling-stroke");
+      const f = sel.state && base.byCode.get(sel.state);
+      zoomG.select(".e-focus").attr("d", f ? f.d : null).attr("stroke", C.ink).attr("stroke-width", 2).attr("vector-effect", "non-scaling-stroke");
     }
-    function drawMap() {
-      if (!base || !D) return;
-      W = mw.clientWidth || 740; H = Math.round(W * MAP_H / MAP_W); S = W / MAP_W;
-      const dpr = window.devicePixelRatio || 1;
-      if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const sc = S * view.k, path = d3.geoPath(null, ctx), preset = activePreset();
-      ctx.save();
-      ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-view.cx, -view.cy);
-      ctx.globalAlpha = 1; ctx.lineJoin = "round";
-      ctx.beginPath(); path(base.nation); ctx.fillStyle = C.panel; ctx.fill();
-      if (sel.state && base.byCode.has(sel.state)) { ctx.beginPath(); path(base.byCode.get(sel.state).feature); ctx.fillStyle = "#fff"; ctx.fill(); }
-      ctx.beginPath(); path(base.borders); ctx.strokeStyle = BORDER; ctx.lineWidth = 0.9 / sc; ctx.stroke();
-      ctx.beginPath(); path(base.nation); ctx.stroke();
-      if (preset && preset.key === "crop") { ctx.beginPath(); path(base.midwest); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8 / sc; ctx.stroke(); }
-      if (sel.state && base.byCode.has(sel.state)) { ctx.beginPath(); path(base.byCode.get(sel.state).feature); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8 / sc; ctx.stroke(); }
-      ctx.restore();
-
-      const inView = list => sel.state ? list.filter(p => p.state === sel.state) : list;
-      const current = inView(D.dots), dots = peek ? peekDots() : D.dots, mine = peek ? inView(dots) : current;
-      const r = sel.state ? (current.length > 800 ? 2.8 : 3.8) : (current.length > 8000 ? 1.6 : current.length > 2000 ? 2.2 : 3.1);
-      const label = $(".e-peek");
-      label.style.display = peek ? "block" : "none";
-      if (peek) label.innerHTML = peekText();
-      const fade = !sel.types.size;      // with no type picked, Personal would hide everything else
-      if (sel.state) dots.forEach(p => { if (p.state !== sel.state) drawDot(p, 2, C.mist, 0.5); });
-      if (fade) mine.forEach(p => { if (p.type === PERSONAL) drawDot(p, r, TYPES[p.type][2], 0.55); });
-      [false, true].forEach(fatal => mine.forEach(p => { if (p.fatal === fatal && !(fade && p.type === PERSONAL)) drawDot(p, r, TYPES[p.type][2], 0.9); }));
-      ctx.globalAlpha = 1;
-
-      layer.width = cv.width; layer.height = cv.height;
-      layer.getContext("2d").drawImage(cv, 0, 0);
-      $(".e-msg").style.display = "none";
-      drawRings(r);
+    // dots: only for the selected state, colored by the current lens
+    function dotList() {
+      if (!sel.state) return [];
+      return dotsOf.get(sel.state) || [];
     }
-    let dotR = 3;
-    // put the cached picture back, then ring the hovered or pinned event and show the tooltip
-    function drawRings(radius) {
-      if (!base || !D) return;
-      if (radius) dotR = radius;
-      const dpr = window.devicePixelRatio || 1;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(layer, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      [pinned, hover].forEach((h, i) => {
-        if (peek || !h || h.kind !== "dot") return;
-        ctx.beginPath(); ctx.arc(sx(h.p.xy[0]), sy(h.p.xy[1]), dotR + 5, 0, 2 * Math.PI);
-        ctx.strokeStyle = C.ink; ctx.lineWidth = i ? 1.3 : 2.2; ctx.stroke();
-      });
-      if (peek) tip.style.display = "none"; else showTip();
+    const partOf = e => sel.lens === "fatal" ? e.fatal : e.weather === "IMC";
+    function drawDots() {
+      const g = zoomG.select(".e-dots");
+      g.selectAll("*").remove();
+      quad = null;
+      if (!sel.state || !base) return;
+      const L = LENS[sel.lens], list = dotList().slice().sort((a, b) => partOf(a.e) - partOf(b.e));   // highlighted dots on top
+      const k = view.k, r = (list.length > 1200 ? 2.3 : list.length > 400 ? 3 : 3.8) / k;
+      g.selectAll("circle").data(list).join("circle")
+        .attr("cx", p => p.xy[0]).attr("cy", p => p.xy[1])
+        .attr("r", p => partOf(p.e) ? r * 1.15 : r)
+        .attr("fill", p => partOf(p.e) ? L.color : "#fff")
+        .attr("fill-opacity", p => partOf(p.e) ? 0.9 : 0.6)
+        .attr("stroke", p => partOf(p.e) ? "#fff" : L.rest).attr("stroke-width", p => partOf(p.e) ? 0.6 : 1.1)
+        .attr("vector-effect", "non-scaling-stroke").style("pointer-events", "none");
+      quad = { tree: d3.quadtree().x(p => p.xy[0]).y(p => p.xy[1]).addAll(list), same: d3.rollup(list, v => v.length, p => p.xy.join()), r };
     }
 
-    function dotTip(p) {
-      const e = p.e, t = TYPES[p.type], d = parseDate(e.date), same = quad.same.get(p.xy.join()) - 1;
-      const where = [e.city, e.state].filter(Boolean).join(", ");
-      return `<b>${d ? dateFmt(d) : MONTHS[p.month] + " " + p.year}</b>${where ? " · " + where : ""}<br>
-        <span style="color:${t[2]}">●</span> ${t[1]} <span style="color:${C.gray}">· ${/^\d+$/.test(e.far) ? "Part " + +e.far : e.far}</span><br>
-        ${e.eventType} · ${p.fatal ? `<b style="color:${C.brick}">Fatal</b>, ${e.deaths} ${e.deaths === 1 ? "death" : "deaths"}` : "Not fatal"}<br>
-        <span style="color:${C.gray}">${WEATHER[p.weather][1]} · ${e.id}${same > 0 ? `<br>+ ${n(same)} more at this exact spot` : ""}</span>`;
+    // ---------- tooltip ----------
+    function hideTip() { tip.style.display = "none"; zoomG.select(".e-ring").attr("r", 0); }
+    function placeTip(html, x0, y0) {
+      tip.innerHTML = html; tip.style.display = "block";
+      const W = mw.clientWidth, H = mw.clientHeight;
+      let x = x0 + 14, y = y0 + 12;
+      if (x + tip.offsetWidth > W) x = x0 - tip.offsetWidth - 14;
+      if (y + tip.offsetHeight > H) y = y0 - tip.offsetHeight - 12;
+      tip.style.left = Math.max(0, x) + "px"; tip.style.top = Math.max(0, y) + "px";
     }
     function stateTip(code) {
-      const s = D.states.get(code) || { n: 0, f: 0 };
-      return `<b>${STATE_NAMES[code]}</b><br>${n(s.n)} incidents, ${n(s.f)} fatal${s.n && !sel.fatalOnly ? ` (${pct(s.f, s.n)})` : ""}<br><span style="color:${C.gray}">${code === sel.state ? "Hover a dot for details" : "Click to zoom in"}</span>`;
+      const t = ST.get(code), L = LENS[sel.lens], s = t.s;
+      const body = enough(s)
+        ? `${L.head}<br>Feb–Sep <b>${p1(shareOf(s, sel.lens, "S"))}</b> · Oct–Jan <b>${p1(shareOf(s, sel.lens, "W"))}</b> <span style="color:${C.gray}">(${pts(gapOf(s, sel.lens))})</span>`
+        : `<span style="color:${C.gray}">Too few incidents to compare: ${n(s.W.n)} in Oct–Jan, ${n(s.S.n)} in Feb–Sep</span>`;
+      return `<b>${t.name}</b> · ${n(s.n)} incidents<br>${body}${code === sel.state ? "" : `<br><span style="color:${C.gray}">Click to look closer</span>`}`;
     }
-    function showTip() {
-      const h = hover || pinned;
-      if (!h) { tip.style.display = "none"; return; }
-      tip.innerHTML = h.kind === "dot" ? dotTip(h.p) : stateTip(h.code);
-      tip.style.display = "block";
-      const x0 = h.kind === "dot" ? sx(h.p.xy[0]) : h.x, y0 = h.kind === "dot" ? sy(h.p.xy[1]) : h.y;
-      let x = x0 + 14, y = y0 + 10;
-      if (x + tip.offsetWidth > W) x = x0 - tip.offsetWidth - 14;
-      if (y + tip.offsetHeight > H) y = y0 - tip.offsetHeight - 10;
-      tip.style.left = Math.max(0, x) + "px";
-      tip.style.top = Math.max(0, y) + "px";
+    function dotTip(p) {
+      const e = p.e, d = parseDate(e.date), same = quad.same.get(p.xy.join()) - 1;
+      const w = WEATHER.find(x => x[0] === e.weather) || WEATHER[2];
+      return `<b>${d ? dateFmt(d) : MONTHS[e.month - 1] + " " + e.year}</b>${e.city ? " · " + e.city : ""}<br>
+        ${typeName(typeKey(e))} · ${isOctJan(e) ? "Oct–Jan" : "Feb–Sep"}<br>
+        ${e.fatal ? `<b style="color:${C.brick}">Fatal</b>, ${e.deaths} ${e.deaths === 1 ? "death" : "deaths"}` : "Not fatal"} · <span style="color:${w[2]}">${e.weather === "Unknown" ? "weather unknown" : e.weather}</span>
+        <span style="color:${C.gray}">${same > 0 ? `<br>+ ${n(same)} more at this exact spot` : ""}</span>`;
     }
-    function indexDots() {
-      const list = D.dots.filter(p => !sel.state || p.state === sel.state);
-      quad = { tree: d3.quadtree().x(p => p.xy[0]).y(p => p.xy[1]).addAll(list), same: d3.rollup(list, v => v.length, p => p.xy.join()) };
-    }
-    function hit(ev) {
-      if (!base || !quad) return null;
-      const box = cv.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
-      const mx = (x - W / 2) / (S * view.k) + view.cx, my = (y - H / 2) / (S * view.k) + view.cy;
-      const found = base.shapes.find(s => hitCtx.isPointInPath(s.path2d, mx, my));
-      const p = quad.tree.find(mx, my, 6 / (S * view.k));
-      return { x, y, code: found ? found.code : null, p };
-    }
-    cv.addEventListener("pointermove", ev => {
-      const h = hit(ev);
-      if (!h) return;
-      hover = h.p ? { kind: "dot", p: h.p } : h.code ? { kind: "state", code: h.code, x: h.x, y: h.y } : null;
-      cv.style.cursor = (h.code && h.code !== sel.state) || h.p ? "pointer" : "default";
-      drawRings();
+    svg.on("pointermove", ev => {
+      const box = mw.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
+      if (sel.state && quad) {
+        const [mx, my] = d3.pointer(ev, zoomG.node()), scale = view.k * mw.clientWidth / MAP_W;
+        const p = quad.tree.find(mx, my, 8 / scale);
+        if (p) {
+          hoverDot = p;
+          zoomG.select(".e-ring").attr("cx", p.xy[0]).attr("cy", p.xy[1]).attr("r", quad.r + 4 / view.k)
+            .attr("stroke", C.ink).attr("stroke-width", 1.6).attr("vector-effect", "non-scaling-stroke");
+          placeTip(dotTip(p), x, y); return;
+        }
+      }
+      hoverDot = null; zoomG.select(".e-ring").attr("r", 0);
+      const path = ev.target.closest && ev.target.closest("path[data-code]");
+      if (path) placeTip(stateTip(path.dataset.code), x, y); else tip.style.display = "none";
     });
-    cv.addEventListener("pointerleave", () => { hover = null; drawRings(); });
-    cv.addEventListener("click", ev => {
-      const h = hit(ev);
-      if (!h) return;
-      if (h.code && h.code !== sel.state && !(sel.state && h.p)) { zoomTo(h.code); return; }     // click a state to zoom in
-      pinned = h.p && !(pinned && pinned.p === h.p) ? { kind: "dot", p: h.p } : null;
-      drawRings();
-    });
+    svg.on("pointerleave", hideTip);
+
+    // ---------- legend ----------
+    function legendHtml() {
+      const L = LENS[sel.lens], cols = binColors(L), us = gapOf(US.s, sel.lens), b = binOf(us);
+      const lo = [-Infinity, ...BREAKS][b], hi = [...BREAKS, Infinity][b];
+      const within = isFinite(lo) && isFinite(hi) ? (us - lo) / (hi - lo) : 0.5;
+      const sw = 54;
+      const boxes = cols.map((c, i) => `<span title="${BIN_NAMES[i]}" style="position:relative;display:block;width:${sw}px;height:12px;background:${c}">${i === b ? `<i style="position:absolute;left:${within * sw - 1}px;top:-4px;width:2px;height:20px;background:${C.ink}"></i>` : ""}</span>`).join("");
+      const ticks = BREAKS.map((v, i) => `<span style="position:absolute;left:${(i + 1) * sw}px;transform:translateX(-50%)">${v > 0 ? "+" + v : "−" + Math.abs(v)}</span>`).join("");
+      const key = (mark, label) => `<span>${mark}${label}</span>`;
+      const side = [
+        key(`<i class="e-usmark"></i>`, `U.S. overall: <b>${pts(us)}</b>`),
+        key(`<svg width="22" height="12"><rect width="22" height="12" fill="url(#e-hatch)" stroke="#C3C7CD"/></svg>`, "Too few incidents to compare")
+      ];
+      if (sel.state) side.push(key(`<svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="${L.color}"/></svg>`, `${L.partName} &nbsp;<svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="#fff" stroke="${L.rest}" stroke-width="1.3"/></svg> ${L.restName}, one dot per incident`));
+      return `<div class="e-lk">
+          <div><div class="e-lt">${L.label}: Oct–Jan minus Feb–Sep <span style="font-weight:400;color:${C.gray}">(percentage points)</span></div>
+            <div style="display:flex">${boxes}</div>
+            <div style="position:relative;height:16px;font-size:12px;color:${C.gray};margin-top:2px">${ticks}</div>
+            <div style="display:flex;justify-content:space-between;width:${sw * 5}px;font-size:12px;color:${C.gray}"><span>← lower in Oct–Jan</span><span>higher →</span></div></div>
+          <div class="e-lside">${side.join("")}</div>
+        </div>`;
+    }
+
+    // ---------- state card ----------
+    function barGroup(lens, t, first) {
+      const L = LENS[lens], s = t.s, max = MAX[lens], ok = !t.code || enough(t.s);
+      const row = (label, per, color) => {
+        const v = shareOf(s, lens, per), u = shareOf(US.s, lens, per), w = Math.min(100, v / max * 100);
+        return `<div class="e-row"><span class="e-rl">${label}</span>
+          <span class="e-track">${ok || s[per].n ? `<span style="width:${w}%;background:${color}"></span>` : ""}${t.code ? `<i style="left:${Math.min(100, u / max * 100)}%" title="U.S. ${p1(u)}"></i>` : ""}</span>
+          <span class="e-rv">${s[per].n ? p1(v) : "–"}</span></div>`;
+      };
+      const g = gapOf(s, lens);
+      const foot = !t.code ? `Oct–Jan is <b>${pts(g)}</b>` : ok ? `Difference: <b>${pts(g)}</b> <span style="color:${C.gray}">(U.S. ${pts(gapOf(US.s, lens))})</span>` : `<span style="color:${C.gray}">Too few incidents to compare</span>`;
+      return `<div class="e-g${first ? " on" : ""}">
+          <div class="e-gh"><span class="e-sw" style="background:${L.color}"></span>${L.head}</div>
+          ${row("Feb–Sep", "S", L.light)}${row("Oct–Jan", "W", L.color)}
+          <div class="e-gf">${foot}</div></div>`;
+    }
+    function verdict(t) {
+      const L = LENS[sel.lens], s = t.s;
+      if (!enough(s)) return { head: "Too few incidents to tell", color: C.mist, sub: `Only ${n(s.W.n)} incidents in Oct–Jan and ${n(s.S.n)} in Feb–Sep.` };
+      const g = gapOf(s, sel.lens), b = binOf(g), chance = couldBeChance(s, sel.lens);
+      const pair = `${p1(shareOf(s, sel.lens, "W"))} in Oct–Jan vs ${p1(shareOf(s, sel.lens, "S"))} in Feb–Sep`;
+      const note = chance ? ` With ${n(s.W.n)} Oct–Jan incidents, a gap this size could be chance.` : "";
+      const cols = binColors(L);
+      if (b >= 3) return { head: b === 3 && chance ? "Leans toward the U.S. pattern" : "Follows the U.S. pattern", color: cols[b], sub: `Oct–Jan incidents were ${L.more}: ${pair}.${note}` };
+      if (b === 2) return { head: "No clear Oct–Jan rise", color: cols[2], sub: `About the same in both periods: ${pair}.${note}` };
+      return { head: chance ? "Leans the other way" : "Opposite of the U.S. pattern", color: cols[b], sub: `Oct–Jan incidents were ${L.less}: ${pair}.${note}` };
+    }
+    function tallyHtml() {
+      const L = LENS[sel.lens], c = TALLY[sel.lens], cols = binColors(L), total = d3.sum(c);
+      const higher = c[3] + c[4], same = c[2], lower = c[0] + c[1];
+      const seg = c.map((v, i) => v ? `<span title="${BIN_NAMES[i]}: ${v} states" style="flex:${v};background:${cols[i]};color:${i === 0 || i === 4 ? "#fff" : C.ink}">${v}</span>` : "").join("");
+      return `<div class="e-verdict"><div class="e-vh">State by state</div>
+        <div class="e-vs">Among the ${total} states with enough incidents, Oct–Jan was <b>${L.adj === "fatal" ? "more often fatal" : "more often IMC"}</b> in <b>${higher}</b>, about the same in ${same}, and lower in ${lower}.</div>
+        <div class="e-tally">${seg}</div></div>`;
+    }
+    function cardHtml() {
+      const t = target(), other = sel.lens === "fatal" ? "imc" : "fatal";
+      let top;
+      if (!t.code) top = tallyHtml();
+      else { const v = verdict(t); top = `<div class="e-verdict"><div class="e-vh"><span class="e-sw big" style="background:${v.color}"></span>${v.head}</div><div class="e-vs">${v.sub}</div></div>`; }
+      return `<div class="e-cname">${t.name}</div>
+        <div class="e-csub">${n(t.s.n)} incidents · ${n(t.s.W.n)} in Oct–Jan, ${n(t.s.S.n)} in Feb–Sep</div>
+        ${top}
+        ${barGroup(sel.lens, t, true)}${barGroup(other, t, false)}
+        ${t.code ? `<div class="e-ckey"><i></i> U.S. overall</div>` : ""}`;
+    }
 
     // ---------- redraw everything ----------
     function update() {
-      clearTimeout(peekTimer); peek = null;      // any real filter change ends the preview
-      D = compute();
-      indexDots();
-      pinned = null;
-      const preset = activePreset();
-      presetBtns.forEach((b, i) => {
-        const on = preset === PRESETS[i];
-        b.setAttribute("aria-pressed", on);
-      });
-      // keep the drop-downs and the color legend in step with the selection
-      const sync = (row, on, count) => {
-        row.input.checked = on;
-        if (count === undefined) return;
-        row.count.textContent = n(count);
-        row.row.style.opacity = count || on ? 1 : 0.45;
-      };
-      const head = (set, all, one, many) => !set.size ? all : set.size === 1 ? one([...set][0]) : `${set.size} ${many}`;
-      sync(allTypes, !sel.types.size);
-      typeRows.forEach(t => sync(t, sel.types.has(t.i), D.type[t.i]));
-      typeDd.head.textContent = head(sel.types, "All types", i => TYPES[i][1], "types selected");
-      sync(allWeather, !sel.weather.size);
-      weatherRows.forEach(w => sync(w, sel.weather.has(w.i), D.weather[w.i]));
-      weatherDd.head.textContent = head(sel.weather, "All weather", i => WEATHER[i][1], "selected");
-      sync(outcomeRows[0], !sel.fatalOnly);
-      sync(outcomeRows[1], sel.fatalOnly, D.fatal);
-      outcomeDd.head.textContent = sel.fatalOnly ? "Fatal only" : "All outcomes";
-      // legend: one row per color family, listing only the types that can be on the map
-      const key = (mark, label) => `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${mark}${label}</span>`;
-      const rows = families.map(g => ({ label: g.label, ids: g.ids.filter(i => !sel.types.size || sel.types.has(i)) })).filter(g => g.ids.length);
-      $(".e-legend").innerHTML = rows.map(g => `<div style="display:flex;gap:0 8px"><span style="flex:none;width:150px;white-space:nowrap;color:${C.gray}">${g.label || "Other"}</span><span style="display:flex;flex-wrap:wrap;gap:0 12px">${g.ids.map(i => key(swatch(TYPES[i][2]), TYPES[i][1])).join("")}</span></div>`).join("") +
-        (sel.types.size > 4 ? `<div style="color:${C.gray}">5+ colors are hard to tell apart.</div>` : "") +
-        `<div style="position:absolute;right:0;top:5px;text-align:right;color:${C.gray}">● fatal &nbsp;○ not fatal</div>`;
-      $(".e-caption").innerHTML = caption();
-      $(".e-summary").innerHTML = summaryHtml();
-      renderStates();
-      drawTime("year", YEARS.map(v => D.yN.get(v) || 0), YEARS.map(v => D.yF.get(v) || 0), v => !sel.years || (v >= sel.years[0] && v <= sel.years[1]), !!sel.years);
-      drawTime("month", D.mN, D.mF, v => !sel.months.size || sel.months.has(v), sel.months.size > 0);
-      back.style.display = sel.state ? "" : "none";
-      [[".e-mclear", sel.months.size > 0], [".e-yclear", !!sel.years]].forEach(([s, on]) => {
-        const b = $(s);
-        b.disabled = !on;
-      });
-      readout("month");
-      readout("year");
-      drawMap();
+      lensBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.k === sel.lens));
+      const ex = activeExample();
+      exBtns.forEach((b, i) => b.setAttribute("aria-pressed", EXAMPLES[i] === ex));
+      pick.value = sel.state || "";
+      $(".e-back").style.display = sel.state ? "" : "none";
+      $(".e-caption").innerHTML = ex ? ex.text(ST.get(ex.state)) : "";
+      $(".e-caption").style.display = ex ? "" : "none";
+      $(".e-legend").innerHTML = legendHtml();
+      $(".e-card").innerHTML = cardHtml();
+      drawStates();
+      if (!zoomG.node().__transition) drawDots();
     }
 
-    function layout() {
-      const wide = el.clientWidth >= 820;
-      $(".e-main").style.flexDirection = wide ? "row" : "column";
-      $(".e-side").style.flex = wide ? "0 0 250px" : "none";
-      $(".e-time").style.flexDirection = wide ? "row" : "column";
-      buildTime(ys, "year", YEARS.map(v => "’" + String(v).slice(2)), YEARS);
-      buildTime(ms, "month", MONTHS.map(m => m[0]), d3.range(12));
-    }
-
-    // open on all incidents, and redraw when the figure changes width
-    let lastWidth = el.clientWidth;
-    layout(); update();
-    new ResizeObserver(() => { if (el.clientWidth !== lastWidth) { lastWidth = el.clientWidth; layout(); update(); } }).observe(el);
+    let lastW = 0;
+    new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; el.classList.toggle("e-wide", lastW >= 820); } }).observe(el);
+    update();
 
     d3.json(ATLAS_URL).then(topo => {
-      const states = topo.objects.states, outline = d3.geoPath();
-      const shapes = topojson.feature(topo, states).features
-        .filter(f => CODE_OF.has(f.properties.name))
-        .map(f => ({ code: CODE_OF.get(f.properties.name), feature: f, path2d: new Path2D(outline(f)) }));
-      const midwest = states.geometries.filter(g => MIDWEST.has(CODE_OF.get(g.properties.name)));
-      base = {
-        shapes, byCode: new Map(shapes.map(s => [s.code, s])),
-        nation: topojson.feature(topo, topo.objects.nation),
-        borders: topojson.mesh(topo, states, (a, b) => a !== b),
-        midwest: topojson.merge(topo, midwest)
-      };
-      drawMap();
+      const states = topo.objects.states, path = d3.geoPath();
+      const shapes = topojson.feature(topo, states).features.filter(f => CODE_OF.has(f.properties.name))
+        .map(f => ({ code: CODE_OF.get(f.properties.name), feature: f, d: path(f) }));
+      base = { shapes, byCode: new Map(shapes.map(s => [s.code, s])), borders: path(topojson.mesh(topo, states, (a, b) => a !== b)) };
+      $(".e-msg").style.display = "none";
+      if (sel.state) { view = viewOf(sel.state); zoomG.attr("transform", tf(view)); }
+      update();
     }).catch(err => { console.error(err); $(".e-msg").textContent = "Could not load the map outline."; });
   };
 })();

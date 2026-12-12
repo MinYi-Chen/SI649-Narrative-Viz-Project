@@ -6,7 +6,7 @@ An article with five interactive D3 charts about U.S. aviation incidents investi
 
 - `index.html`: the article
 - `js/common.js`: shared colors, names and data loading
-- `js/chartA.js` to `js/chartE.js`: flight type, month, weather, same-mix comparison, map
+- `js/chartA.js` to `js/chartE.js`: flight type, month, weather, same-weather comparison, map
 - `css/styles.css`: page and chart styles
 - `eda.ipynb`: data cleaning and exploratory analysis
 - `data/raw/`: CAROL downloads; `data/clean/aviation_events.csv`: the file the charts read
