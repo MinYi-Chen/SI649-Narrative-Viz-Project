@@ -39,18 +39,20 @@
   <figure class="chart" data-chart="c"><div class="loading">Loading chart C…</div></figure>
   <p>IMC incidents are more often fatal in both periods. They also make up a larger share of incidents from October through January. Could that different mix account for the seasonal gap?</p>
 
-  <h2>A comparison with the same mix</h2>
-  <p>Switch between the observed shares and hypothetical comparisons that give both periods the same weather or flight-purpose mix. Each comparison keeps the periods’ own fatal shares within each category.</p>
+  <h2>Compare like with like</h2>
+  <p>To check, compare the two periods within the same weather. In each weather row below, both bars come from the same kind of weather, so a different weather mix cannot explain the gap inside it. Hover or select a row to see the counts.</p>
   <figure class="chart" data-chart="d"><div class="loading">Loading chart D…</div></figure>
-  <p>Matching the weather mix roughly halves the gap; matching flight purposes changes it little. Weather is associated with part of the difference, but this comparison neither establishes cause nor explains what remains.</p>
+  <p>Low-visibility incidents were about equally likely to be fatal in both periods; Oct–Jan simply had more of them. But even among clear-weather incidents, a larger share were fatal in Oct–Jan (16.3% vs. 14.2%), so weather accounts for part of the seasonal gap, not all of it. This comparison does not show what causes the remaining gap.</p>
 
-  <h2>Explore the pattern yourself</h2>
-  <p>Try “IMC, Oct–Jan” to locate poor-visibility incidents, then “Summer crop spraying” to see a different seasonal pattern. Crop spraying, or aerial application, uses agricultural aircraft to apply crop protection products. Filter by flight type, weather, or outcome; select months or years; or click a state to zoom in.</p>
+  <h2>Does the pattern hold in your state?</h2>
+  <p>The national numbers pool every state. If the Oct–Jan gap goes together with poorer weather, it should appear across many states, not only in a few large ones. The map colors each state by how much higher its share was in Oct–Jan than in Feb–Sep. Start with the fatal share, switch to the IMC share, then click a state, or choose yours, to compare it with the U.S.</p>
   <figure class="chart" data-chart="e"><div class="loading">Loading map…</div></figure>
+  <p>The pattern is broad. Among the 40 states with at least 40 incidents in each period, IMC was more common in Oct–Jan in 36, and Oct–Jan incidents were more often fatal in 28 (counting differences larger than one percentage point). Single states have small numbers, so a gap of a few points in one state can be chance. The exceptions are still useful: in Arizona, where IMC stays rare even in winter, Oct–Jan incidents were not more often fatal.</p>
+  <p>A state’s busiest season is not necessarily its deadliest. Crop spraying, or aerial application, uses agricultural aircraft to apply crop protection products. In Iowa, it accounts for nearly half of June–August incidents, and crop-spraying incidents are less often fatal (12.6%) than incidents overall (16.8%). Iowa’s summer is busy, yet its Oct–Jan incidents were still more often fatal, echoing the national pattern in which volume and fatal share peak at different times.</p>
   <h2>Insights &amp; Takeaways</h2>
   <p><b>Volume and severity peak at different times.</b> The monthly chart shows more incidents in July, but the highest fatal share in December. For readers interpreting aviation headlines, an increase in incident counts and a higher fatal share are different claims.</p>
-  <p><b>Weather mix helps describe the seasonal gap.</b> The weather charts show that IMC incidents are more often fatal and make up a larger share of investigations from October through January. Giving both periods the same weather mix roughly halves the gap; matching flight purposes changes it little. This gives readers evidence to consider when evaluating seasonal explanations, while leaving the cause unresolved.</p>
-  <p><b>Context matters when comparing places and flights.</b> The flight-type chart shows that these investigations mostly concern personal flying, and the map reveals different patterns for different activities. Before applying a headline to airline travel or calling a state dangerous, ask which flights are represented and whether the comparison accounts for how much flying occurs. These records describe investigated incidents, not risk per flight.</p>
+  <p><b>Weather explains part of the seasonal gap, not all of it.</b> The weather charts show that IMC incidents are more often fatal and make up a larger share of investigations from October through January. Low-visibility incidents were about equally likely to be fatal in either period, yet even among clear-weather incidents, Oct–Jan was more often fatal (16.3% vs. 14.2%). This gives readers evidence to consider when evaluating seasonal explanations, while leaving the cause unresolved.</p>
+  <p><b>The seasonal pattern is broad, but places differ.</b> The state map shows the Oct–Jan rise in IMC and in fatal share across most states with enough incidents, with exceptions such as Arizona. The Iowa example shows that a state’s mix of flying shapes its busy season, without changing the Oct–Jan rise in fatal share. Before applying a headline to airline travel or calling a state dangerous, ask which flights are represented and whether the comparison accounts for how much flying occurs. These records describe investigated incidents, not risk per flight.</p>
 
   <footer class="endnotes">
     <h2>About the data and limitations</h2>
@@ -58,16 +60,15 @@
     <ul class="limitations">
       <li><b>No measure of flying exposure.</b> The dataset has no flight counts or flight hours. Fatal shares describe investigated incidents, not the probability of dying on a flight. The records do not represent all flights or every aviation mishap.</li>
       <li><b>Seasonal grouping and pooled years.</b> October–January was selected after exploring which months had the highest fatal shares. This is an exploratory comparison, not an independently tested seasonal rule. Pooling years can hide changes over time, and national month groups do not describe every region’s weather.</li>
-      <li><b>Association, not cause.</b> The same-mix comparisons reweight weather or flight-purpose categories separately. They do not jointly adjust for other differences, such as aircraft, routes, or pilot experience, and cannot identify the cause of the remaining gap.</li>
-      <li><b>Missing and grouped information.</b> Weather is unknown for 265 records. They remain in incident totals and the weather-mix comparison, but are excluded from the VMC-versus-IMC fatal-share bars. Related flight purposes are combined; mixed or incomplete multi-aircraft classifications appear as “Not classified.” Small groups produce less stable percentages.</li>
-      <li><b>Map coverage and record quality.</b> Some records lack coordinates or fall outside the map’s coverage. State totals use the recorded state, which sometimes disagrees with the coordinates. Investigation records may be revised; the figures reflect this downloaded snapshot.</li>
+      <li><b>Association, not cause.</b> The like-with-like comparison holds only weather fixed. It does not account for other differences, such as aircraft, routes, or pilot experience, and cannot identify the cause of the remaining gap.</li>
+      <li><b>Missing and grouped information.</b> Weather is unknown for 265 records. They remain in incident totals and in the “All incidents” row of the like-with-like chart, but are excluded from its weather rows and from the VMC-versus-IMC fatal-share bars. Related flight purposes are combined; mixed or incomplete multi-aircraft classifications appear as “Not classified.” Small groups produce less stable percentages.</li>
+      <li><b>State comparisons and record quality.</b> States with fewer than 40 incidents in Oct–Jan or in Feb–Sep are not compared. The note that a state’s gap “could be chance” uses an approximate 95% interval for a difference between two shares and does not adjust for comparing 40 states at once. State totals use the recorded state, which sometimes disagrees with the coordinates; some records lack coordinates or fall outside the map. Investigation records may be revised; the figures reflect this downloaded snapshot.</li>
     </ul>
     <div class="sources">
       <b>Sources</b>
       <ul>
         <li>Data: National Transportation Safety Board, <a href="https://www.ntsb.gov/Pages/carol.aspx">CAROL aviation investigations</a>, 2008–2025.</li>
         <li>Definitions of IMC and VMC: Federal Aviation Administration, Pilot/Controller Glossary, <a href="https://www.faa.gov/air_traffic/publications/atpubs/pcg_html/glossary-i.html">I</a> and <a href="https://www.faa.gov/air_traffic/publications/atpubs/pcg_html/glossary-v.html">V</a>.</li>
-        <li>Midwest states: U.S. Census Bureau, <a href="https://www.census.gov/programs-surveys/popest/about/glossary/geo-terms.html">geographic terms and definitions</a>.</li>
         <li>Map outline: <a href="https://github.com/topojson/us-atlas">us-atlas</a>, from U.S. Census Bureau boundaries.</li>
         <li>Charts built with <a href="https://d3js.org">D3</a> and <a href="https://github.com/topojson/topojson-client">topojson-client</a>.</li>
       </ul>
