@@ -2,14 +2,32 @@
 
 An article with five interactive D3 charts about U.S. aviation incidents investigated by the NTSB, 2008-2025.
 
+[View the deployed site](https://minyi-chen.github.io/SI649-Narrative-Viz-Project/)
+
 ## Files
 
-- `index.html`: the article
-- `js/common.js`: shared colors, names and data loading
-- `js/chartA.js` to `js/chartE.js`: flight type, month, weather, same-weather comparison, map
-- `css/styles.css`: page and chart styles
-- `eda.ipynb`: data cleaning and exploratory analysis
-- `data/raw/`: CAROL downloads; `data/clean/aviation_events.csv`: the file the charts read
+```text
+.
+├── index.html                 # Article
+├── css/
+│   └── styles.css             # Page and chart styles
+├── js/
+│   ├── common.js              # Shared colors, labels and CSV loading
+│   ├── main.js                # Initializes the five charts
+│   ├── chartA.js              # Flight types: investigation share and fatal share
+│   ├── chartB.js              # Monthly counts and fatal shares
+│   ├── chartC.js              # Weather mix and fatal shares by weather
+│   ├── chartD.js              # Seasonal comparisons within weather categories
+│   └── chartE.js              # State map, seasonal differences and event details
+├── data/
+│   ├── raw/                   # Five original CAROL CSV downloads
+│   └── clean/
+│       └── aviation_events.csv # Cleaned event data used by the charts
+├── eda.ipynb                  # Exploratory data analysis
+├── requirements.txt           # Python dependencies for the notebook
+├── README.md
+└── .gitignore
+```
 
 ## Run the website
 
