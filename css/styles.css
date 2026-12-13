@@ -194,3 +194,5 @@ article > p a{color:inherit;text-underline-offset:3px}
 .e-gf{font-size:13px;margin-top:2px}
 .e-ckey{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-gray)}
 .e-ckey i{display:inline-block;width:2px;height:14px;background:var(--ink)}
+/* small screens: wide charts scroll inside their own box instead of widening the page */
+@media (max-width:640px){figure[data-chart="a"],figure[data-chart="c"]{overflow-x:auto}}

@@ -297,7 +297,7 @@ window.charts = window.charts || {};
       const pair = `${p1(shareOf(s, sel.lens, "W"))} in Oct–Jan vs ${p1(shareOf(s, sel.lens, "S"))} in Feb–Sep`;
       const note = chance ? ` With ${n(s.W.n)} Oct–Jan incidents, a gap this size could be chance.` : "";
       const cols = binColors(L);
-      if (b >= 3) return { head: b === 3 && chance ? "Leans toward the U.S. pattern" : "Follows the U.S. pattern", color: cols[b], sub: `Oct–Jan incidents were ${L.more}: ${pair}.${note}` };
+      if (b >= 3) return { head: chance ? "Leans toward the U.S. pattern" : "Follows the U.S. pattern", color: cols[b], sub: `Oct–Jan incidents were ${L.more}: ${pair}.${note}` };
       if (b === 2) return { head: "No clear Oct–Jan rise", color: cols[2], sub: `About the same in both periods: ${pair}.${note}` };
       return { head: chance ? "Leans the other way" : "Opposite of the U.S. pattern", color: cols[b], sub: `Oct–Jan incidents were ${L.less}: ${pair}.${note}` };
     }
