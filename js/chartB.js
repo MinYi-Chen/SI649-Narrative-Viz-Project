@@ -42,7 +42,7 @@ window.charts.b = function (incidents, el) {
     const y2 = d3.scaleLinear().domain([0, d3.max(R) * 1.15]).nice(5).range([t2 + h2, t2]);
     let s = "";
     [[t1 - 14, h1 + 14], [t2, h2]].forEach(p => { s += rect(L, p[0], cw, p[1], C.dusk) + rect(L + cw * 9, p[0], cw * 3, p[1], C.dusk); });
-    s += text(cx(0), t1 - 2, " ", { size: 13, fill: C.gray }) + text(cx(10), t1 - 2, " ", { size: 13, fill: C.gray });
+    s += text(cx(0), t1 - 2, "Oct–Jan", { size: 13, fill: C.gray }) + text(cx(10), t1 - 2, "Oct–Jan", { size: 13, fill: C.gray });
     s += text(0, 9, "Number of incidents", { anchor: "start", weight: 600, size: 15 });
     s += text(0, t2 - 11, `Share that were fatal (dashed line - average: ${pct(all)})`, { anchor: "start", weight: 600, size: 15 });
     [[y1, y1.ticks(4), ""], [y2, y2.ticks(3), "%"]].forEach(([y, t, u]) => t.forEach(v => {
