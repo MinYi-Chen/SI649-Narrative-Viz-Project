@@ -35,7 +35,6 @@ window.charts = window.charts || {};
     console.assert(counts === "2943/18552 1171/5990 | 2512/17702 888/5456 | 382/652 265/467", "D counts differ from the notebook", counts);
 
     const f1 = v => v.toFixed(1), pct = v => f1(v) + "%", n = fmt;
-    const signed = v => (v >= 0 ? "+" : "−") + f1(Math.abs(v));
     const x = v => `calc((100% - ${VALUE_W}px) * ${v / MAX})`;          // position on the shared scale
     const swatch = (col, size = 10) => `<span style="flex:none;width:${size}px;height:${size}px;background:${col}"></span>`;
     const grid = TICKS.map(t => `<span style="position:absolute;top:-4px;bottom:-4px;left:${x(t)};border-left:1px solid ${t ? C.line : C.gray}"></span>`).join("");
@@ -77,7 +76,6 @@ window.charts = window.charts || {};
       b.innerHTML = `
         <span style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px">
           <span style="display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600">${g.col ? swatch(g.col) : ""}${g.name}</span>
-          <span style="font-size:14px;white-space:nowrap;color:${C.gray}">Oct–Jan <b style="color:${C.ink}">${signed(g.gap)}</b> pts</span>
         </span>
         ${g.s.map((s, k) => `
           <span style="display:grid;grid-template-columns:${LABEL_W}px minmax(0,1fr);column-gap:10px;align-items:center;margin-top:${k ? 6 : 0}px">
